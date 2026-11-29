@@ -1,6 +1,6 @@
 import { createOptimizedPicture } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
-import { token } from '../../scripts/utils/datalayer.js';
+import { linkCta } from '../../scripts/utils/datalayer.js';
 
 // P2.10.5 — only usage of this block today is the newsroom media kit strip
 // (Photos/Videos/Brand kit). If it's reused for a different banner later,
@@ -65,7 +65,7 @@ export default function decorate(block) {
     anchors.forEach((a, index) => {
       const li = document.createElement('li');
       a.removeAttribute('class');
-      if (!a.dataset.cta) a.dataset.cta = `${LOCATION}:${token(a.textContent) || 'not-set'}:view`;
+      if (!a.dataset.cta) a.dataset.cta = linkCta(a, LOCATION);
       a.dataset.ctaPosition = index + 1;
       li.append(a);
       nav.append(li);

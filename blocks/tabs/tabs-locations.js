@@ -1,6 +1,7 @@
 // Tabs "Locations": image tiles; the open tab's image fills the section.
 
 import { inEditor } from '../../scripts/utils/common.js';
+import { token } from '../../scripts/utils/datalayer.js';
 
 const AUTO_ADVANCE_MS = 6000;
 // the wipe and settle animations in tabs-locations.css
@@ -29,6 +30,9 @@ export default function decorateLocations(block) {
 
   buttons.forEach((button, i) => {
     const panel = panels[i];
+    button.dataset.cta = `tabs:${token(button.textContent) || 'not-set'}:filter`;
+    button.dataset.ctaPosition = String(i + 1);
+    button.dataset.ctaText = button.textContent.trim();
     if (!panel) return;
     panel.classList.add('loc-panel');
     const img = panelImage(panel);
@@ -52,6 +56,17 @@ export default function decorateLocations(block) {
 
   const section = block.closest('.section');
   section?.classList.add('has-locations');
+
+  // the "See all locations" link sits outside the block, so it is tagged here
+  const seeAll = section?.querySelector(':scope > .default-content-wrapper a[href]');
+  if (seeAll && !seeAll.dataset.cta) {
+    seeAll.dataset.cta = `tabs:${token(seeAll.textContent) || 'not-set'}:view`;
+    seeAll.dataset.ctaPosition = '1';
+    seeAll.dataset.ctaText = seeAll.textContent.trim();
+    seeAll.dataset.componentName = 'tabs';
+    seeAll.dataset.componentType = 'tabs';
+    seeAll.dataset.componentTitle = token(section.querySelector('h1, h2, h3')?.textContent) || '';
+  }
   // the absolutely positioned panels would otherwise swallow the section snap
   block.dataset.snapPassthrough = '';
 

@@ -1,17 +1,17 @@
 import {
-  createOptimizedPicture, decorateIcons, getMetadata, loadCSS, loadScript,
+  createOptimizedPicture, decorateIcons, getMetadata, loadCSS,
 } from '../../scripts/aem.js';
+import {
+  captchaLoader, captchaRequired, resolveApiBase, callApi,
+} from '../../scripts/utils/web-api.js';
 import { fetchPlaceholders } from '../../scripts/utils/common.js';
 import { markReferral } from '../../scripts/utils/referral.js';
 import { getAttribution } from '../../scripts/utils/attribution.js';
 import {
-  dataLayerPush, interaction, componentOf, key as dlKey,
+  dataLayerPush, interaction, componentOf, key as dlKey, REGISTER_ID,
 } from '../../scripts/utils/datalayer.js';
 
 const OTP_LENGTH = 6;
-const API_BASE = '/api/v1/web/';
-const SITE_KEYS = { stage: '6LeyxvEtAAAAACXf33K8qUr0S5qT458UbWKjvcBQ', prod: '6Lcgn-wtAAAAANq0RRhn57ZoDktGkrNxB0Gk-a9D' };
-const CAPTCHA_PROVIDER = 'recaptcha';
 const DIAL_CODE = '+91'; // India only; the service rejects any other code
 
 // Indian PIN code: 6 digits, never starting with 0
@@ -19,19 +19,22 @@ const PINCODE_RE = /^[1-9]\d{5}$/;
 const PINCODE_LENGTH = 6;
 const MOBILE_RE = /^[6-9]\d{9}$/;
 
-// Letters only (any script); no spaces, hyphens, apostrophes or digits
-const NAME_RE = /^\p{L}+$/u;
+const FIRST_NAME_RE = /^\p{L}[\p{L}\p{M}]*( \p{L}[\p{L}\p{M}]*)?$/u;
+const LAST_NAME_RE = /^\p{L}[\p{L}\p{M}]*$/u;
 const NAME_MAX = '50';
+const cleanName = (v) => v
+  .replace(/[^\p{L}\p{M} ]/gu, '')
+  .replace(/(^| )\p{M}+/gu, '$1')
+  .replace(/ {2,}/g, ' ')
+  .replace(/^ /, '');
+const cleanFirstName = (v) => {
+  const name = cleanName(v);
+  const space = name.indexOf(' ');
+  return space < 0 ? name : `${name.slice(0, space + 1)}${name.slice(space + 1).replace(/ /g, '')}`;
+};
+const cleanLastName = (v) => cleanName(v).replace(/ /g, '');
 
 const TLD_MAX = 20;
-
-// Explicit list, not a suffix check: dev.jswmotors.com once fell through to prod
-const STAGE_HOSTS = [
-  'dev.jswmotors.com', 'stage.jswmotors.com',
-  // the dealer sites' dev and stage tiers (same code, repoless); dealers.jswmotors.com is prod
-  'dev-dealers.jswmotors.com', 'stage-dealers.jswmotors.com',
-  'localhost', '127.0.0.1',
-];
 
 const UTM_PARAMS = {
   source: 'utm_source',
@@ -42,6 +45,21 @@ const UTM_PARAMS = {
   gclid: 'gclid',
   fbclid: 'fbclid',
 };
+
+// the lead API's name for each attribution value, sent flat in the lead (utmSource …)
+const UTM_LEAD_KEYS = {
+  source: 'utmSource',
+  medium: 'utmMedium',
+  campaign: 'utmCampaign',
+  term: 'utmTerm',
+  content: 'utmContent',
+  gclid: 'gclId',
+  fbclid: 'fbclId',
+};
+
+// the lead's formType; the Booking style (dealer microsite) sends its own
+// (register-form-booking.js)
+const FORM_TYPE = 'Register Form';
 
 const LOCKOUT = {
   at: 'boxes', msg: 'Too many incorrect attempts.', retry: 1, noResend: 1, lockout: 1,
@@ -104,100 +122,6 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const isPreviewHost = (h) => h.endsWith('.aem.page') || h.endsWith('.aem.live');
-
-function resolveEnv() {
-  const h = window.location.hostname;
-  return STAGE_HOSTS.includes(h) || isPreviewHost(h) ? 'stage' : 'prod';
-}
-
-// No CAPTCHA on *.aem.page / *.aem.live (no reCAPTCHA key can be registered there);
-// must match the service's CAPTCHA_EXEMPT_ORIGINS
-const captchaRequired = () => !isPreviewHost(window.location.hostname);
-
-// 'otp-api-base' metadata can point the form at a local stub
-const resolveApiBase = () => (getMetadata('otp-api-base') || API_BASE).replace(/\/+$/, '');
-
-// The reCAPTCHA badge expands on hover, and a tap on touch leaves it open over the
-// CTA. Keep it collapsed, toggled by a button over the logo (taps inside Google's
-// iframe never reach us); a tap anywhere else collapses it.
-function collapsibleBadge(badge) {
-  if (badge.querySelector('.grecaptcha-toggle')) return;
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'grecaptcha-toggle';
-  toggle.setAttribute('aria-label', 'reCAPTCHA');
-  const setOpen = (open) => {
-    badge.classList.toggle('is-expanded', open);
-    toggle.setAttribute('aria-expanded', String(open));
-  };
-  setOpen(false);
-  toggle.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setOpen(!badge.classList.contains('is-expanded'));
-  });
-  document.addEventListener('click', () => setOpen(false));
-  badge.append(toggle);
-}
-
-function watchBadge() {
-  const found = () => {
-    const badge = document.querySelector('.grecaptcha-badge');
-    if (badge) collapsibleBadge(badge);
-    return !!badge;
-  };
-  if (found()) return;
-  const observer = new MutationObserver(() => { if (found()) observer.disconnect(); });
-  observer.observe(document.body, { childList: true, subtree: true });
-}
-
-function captchaLoader() {
-  const siteKey = getMetadata('captcha-site-key') || SITE_KEYS[resolveEnv()] || '';
-  const provider = (getMetadata('captcha-provider') || CAPTCHA_PROVIDER) === 'recaptcha'
-    ? 'recaptcha'
-    : 'turnstile';
-  let ready = null;
-  let host = null;
-
-  function load() {
-    if (!ready) {
-      ready = siteKey
-        ? loadScript(provider === 'recaptcha'
-          ? `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`
-          : 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', { async: '' })
-        : Promise.reject(new Error('no captcha site key configured'));
-      if (siteKey && provider === 'recaptcha') ready.then(watchBadge, () => {});
-    }
-    return ready;
-  }
-
-  // tokens are single-use, so a fresh one is fetched for every send
-  async function token() {
-    await load();
-    if (provider === 'recaptcha') {
-      await new Promise((r) => { window.grecaptcha.ready(r); });
-      return window.grecaptcha.execute(siteKey, { action: 'otp_send' });
-    }
-    if (!host) {
-      host = document.createElement('div');
-      host.className = 'register-form-captcha';
-      host.setAttribute('aria-hidden', 'true');
-      document.body.append(host);
-    }
-    return new Promise((resolve, reject) => {
-      window.turnstile.render(host, {
-        sitekey: siteKey,
-        callback: resolve,
-        'error-callback': () => reject(new Error('captcha')),
-        'expired-callback': () => reject(new Error('captcha expired')),
-        appearance: 'interaction-only',
-      });
-    });
-  }
-
-  return { load, token };
-}
-
 // Builds elements without innerHTML, so authored strings are never parsed as markup.
 // true renders an empty attribute; false/null/undefined skip it.
 function createEl(tag, attrs = {}, ...children) {
@@ -244,6 +168,15 @@ const capTld = (value) => {
 export default async function decorate(block) {
   // Booking style: its steps load alongside the placeholders (register-form-booking.js)
   const booking = block.classList.contains('booking');
+  // dealer form on phones: it grows with its content and scrolls with the page, not inside
+  // itself, so its section leaves the snap (set before section snap starts; register-form.css),
+  // and a swipe rests on its edges before moving on, so it's seen in full (data-snap-rest)
+  const section = block.closest('.section');
+  if (booking && section && window.matchMedia('(width < 900px)').matches
+    && !document.querySelector('[data-aue-resource]')) {
+    section.classList.add('no-snap');
+    section.dataset.snapRest = '';
+  }
   const bookingModule = booking ? Promise.all([
     loadCSS(`${window.hlx.codeBasePath}/blocks/register-form/register-form-booking.css`),
     import('./register-form-booking.js'),
@@ -254,7 +187,7 @@ export default async function decorate(block) {
   const starred = (key, fallback, required) => `${ph(key, fallback).replace(/\*$/, '')}${required ? '*' : ''}`;
 
   // anchor for in-page links (e.g. a hero CTA to #register); first form only
-  if (!document.getElementById('register')) block.id = 'register';
+  if (!document.getElementById(REGISTER_ID)) block.id = REGISTER_ID;
 
   // Vertical keys belong to the form: keep them from section snap's window keydown,
   // and outside a text field stop them scrolling too
@@ -269,7 +202,7 @@ export default async function decorate(block) {
   // are set aside for the style
   const bookingRows = booking ? [...block.children].slice(5) : [];
   bookingRows.forEach((row) => row.remove());
-  const [requestSentRow, mapNameRow, mapAddressRow] = bookingRows;
+  const [requestSentRow, mapNameRow, mapAddressRow, mapCoordsRow, ...wayfindRows] = bookingRows;
   const rowText = (row) => row?.textContent.trim() || '';
 
   let picture = null;
@@ -277,6 +210,8 @@ export default async function decorate(block) {
   let intro = null;
   let redirectFromField = '';
   const textRows = [];
+  // every paragraph of a text row (the consent takes a second one, typed after Enter)
+  const rowParas = new Map();
 
   [...block.children].forEach((row) => {
     const img = row.querySelector('img');
@@ -303,7 +238,11 @@ export default async function decorate(block) {
       intro = row.querySelector('p');
     } else {
       // blank rows kept too, so the fallback order below doesn't shift
-      textRows.push(row.querySelector('p') || row);
+      // innermost paragraphs: in the editor the field's own wrapper gets wrapped in a <p> too
+      const paras = [...row.querySelectorAll('p')].filter((p) => !p.querySelector('p'));
+      const first = paras[0] || row;
+      textRows.push(first);
+      rowParas.set(first, paras.length ? paras : [row]);
     }
   });
 
@@ -341,12 +280,13 @@ export default async function decorate(block) {
 
   // Consent vs notice by content, not position (authored order has drifted before):
   // the consent row carries the Privacy Notice link, the notice is plain prose
-  const withLink = textRows.filter((r) => r.querySelector('a[href]'));
+  const hasLink = (r) => rowParas.get(r).some((p) => p.querySelector('a[href]'));
+  const withLink = textRows.filter(hasLink);
   let consentRow = null;
   let notice = null;
   if (withLink.length === 1) {
     [consentRow] = withLink;
-    [notice = null] = textRows.filter((r) => !r.querySelector('a[href]'));
+    [notice = null] = textRows.filter((r) => !hasLink(r));
   } else {
     [consentRow = null, notice = null] = textRows; // model order: consent, then notice
   }
@@ -357,18 +297,23 @@ export default async function decorate(block) {
       document.createTextNode(DEFAULT_CONSENT_TEXT),
       createEl('a', { href: DEFAULT_CONSENT_LINK_HREF }, DEFAULT_CONSENT_LINK_TEXT),
     ];
+  // the second consent (marketing): the next paragraph; any after it join it, line by line
+  const marketingNodes = (consentRow ? rowParas.get(consentRow).slice(1) : [])
+    .filter((p) => p.textContent.trim())
+    .flatMap((p, i) => (i ? [document.createElement('br'), ...p.childNodes] : [...p.childNodes]));
 
   const media = createEl('div', { class: 'media' }, picture);
   const body = createEl('div', { class: 'content' });
 
   // Get OTP / Resend / Submit have no data-cta: they're tracked as form events
+  const backText = ph('registerFormBack', 'Back');
   const back = createEl(
     'button',
     {
-      type: 'button', class: 'back', 'data-action': 'back', 'data-cta': 'register-form:not-set:back',
+      type: 'button', class: 'back', 'data-action': 'back', 'data-cta': dlKey('register-form', backText, 'back'),
     },
     createEl('span', { class: 'back-chevron', 'aria-hidden': 'true' }),
-    ph('registerFormBack', 'Back'),
+    backText,
   );
   body.append(back);
   if (heading) body.append(heading);
@@ -481,19 +426,22 @@ export default async function decorate(block) {
     createEl('p', { class: 'error', 'data-for': 'mobile', id: `${formId}-mobile-error` }, mobileRequired),
   );
 
-  const consentField = createEl(
+  // a required checkbox with its text and error line
+  const buildConsent = (name, nodes) => createEl(
     'div',
     { class: 'field' },
     createEl(
       'label',
-      { class: 'consent', for: `${formId}-consent` },
+      { class: 'consent', for: `${formId}-${name}` },
       createEl('input', {
-        class: 'consent-check', id: `${formId}-consent`, type: 'checkbox', name: 'consent', required: true,
+        class: 'consent-check', id: `${formId}-${name}`, type: 'checkbox', name, required: true,
       }),
-      createEl('span', { class: 'consent-text' }, ...consentNodes),
+      createEl('span', { class: 'consent-text' }, ...nodes),
     ),
-    createEl('p', { class: 'error', 'data-for': 'consent', id: `${formId}-consent-error` }, consentRequired),
+    createEl('p', { class: 'error', 'data-for': name, id: `${formId}-${name}-error` }, consentRequired),
   );
+  const consentField = buildConsent('consent', consentNodes);
+  const marketingField = marketingNodes.length ? buildConsent('marketingConsent', marketingNodes) : null;
 
   const fieldsScreen = createEl(
     'div',
@@ -503,6 +451,7 @@ export default async function decorate(block) {
     pincodeField,
     mobileField,
     consentField,
+    marketingField,
     createEl('button', { class: 'submit', type: 'submit', 'data-action': 'get-otp' }, ph('registerFormGetOtp', 'Get OTP')),
     createEl('p', {
       class: 'status', role: 'status', 'aria-live': 'polite', 'data-status': 'fields',
@@ -531,7 +480,10 @@ export default async function decorate(block) {
       `${ph('registerFormOtpHeadingPrefix', 'Enter the')} ${OTP_LENGTH} ${ph('registerFormOtpHeadingSuffix', 'Digit code sent on')} `,
       createEl('b', { class: 'otp-number' }),
       createEl('button', {
-        type: 'button', class: 'change', 'data-action': 'change-number', 'data-cta': 'register-form:not-set:change-number',
+        type: 'button',
+        class: 'change',
+        'data-action': 'change-number',
+        'data-cta': dlKey('register-form', ph('registerFormChangeNumber', 'Change Number'), 'change-number'),
       }, ph('registerFormChangeNumber', 'Change Number')),
     ),
     createEl('div', { class: 'otp-boxes' }, ...otpBoxEls),
@@ -556,7 +508,11 @@ export default async function decorate(block) {
     createEl('div', { class: 'check', 'aria-hidden': 'true' }, createEl('span', { class: 'icon icon-check check-icon', 'aria-hidden': 'true' })),
     createEl('h3', { class: 'success-title' }, ph('registerFormSuccessTitle', "You're in! A new kind of journey awaits.")),
     createEl('p', { class: 'success-text' }, ph('registerFormSuccessText', "The countdown to extraordinary begins. We'll be in touch soon with your exclusive experience details.")),
-    createEl('a', { class: 'back-home', href: '/', 'data-cta': 'register-form:not-set:view' }, ph('registerFormBackHome', 'Back to Home')),
+    createEl('a', {
+      class: 'back-home',
+      href: '/',
+      'data-cta': dlKey('register-form', ph('registerFormBackHome', 'Back to Home'), 'view'),
+    }, ph('registerFormBackHome', 'Back to Home')),
   );
 
   const form = createEl('form', { class: 'form', novalidate: true }, fieldsScreen, otpScreen, successScreen);
@@ -574,6 +530,8 @@ export default async function decorate(block) {
   const verifyBtn = form.querySelector('[data-action="verify-otp"]');
   const changeBtn = form.querySelector('[data-action="change-number"]');
   const resendLink = form.querySelector('[data-action="resend"]');
+  // the page's floating bar (blocks/floater) slides away rather than cover them
+  [getOtpBtn, verifyBtn].forEach((btn) => { if (btn) btn.dataset.floaterAvoid = ''; });
   const otpError = form.querySelector('.otp-error');
   const otpNumber = form.querySelector('.otp-number');
   const resendWrap = form.querySelector('.resend');
@@ -582,7 +540,7 @@ export default async function decorate(block) {
     fields: form.querySelector('[data-status="fields"]'),
     otp: form.querySelector('[data-status="otp"]'),
   };
-  const fields = Object.fromEntries(['firstname', 'lastname', 'email', 'pincode', 'mobile', 'consent']
+  const fields = Object.fromEntries(['firstname', 'lastname', 'email', 'pincode', 'mobile', 'consent', 'marketingConsent']
     .filter((name) => form[name])
     .map((name) => [name, form[name]]));
 
@@ -622,13 +580,12 @@ export default async function decorate(block) {
   // last error code pushed per field, so re-validation doesn't repeat it
   const trackedErrorCode = {};
 
-  // Get OTP reports every invalid field in one push, joined with "|" (the only
-  // separator not used inside codes or authored values)
+  // Get OTP reports every invalid field in one push, joined with ":"
   const trackBulkFieldErrors = (step, entries) => {
     track('formError', {
       step,
-      errorField: entries.map((entry) => entry.name).join('|'),
-      errorCode: entries.map((entry) => entry.code).join('|'),
+      errorField: entries.map((entry) => entry.name).join(':'),
+      errorCode: entries.map((entry) => entry.code).join(':'),
       errorDetail: dlKey(formName, ...entries.flatMap((entry) => [entry.name, entry.code])),
     });
     entries.forEach((entry) => { trackedErrorCode[entry.name] = entry.code; });
@@ -636,19 +593,19 @@ export default async function decorate(block) {
 
   // validators return { msg, code }; msg is display-only, code goes to analytics
   const valid = { msg: '' };
-  const nameValidator = (name, required, min, msgs, shortCode) => (el) => {
+  const nameValidator = (name, required, min, msgs, shortCode, pattern) => (el) => {
     const value = el.value.trim();
     if (!value) return required ? { msg: msgs.required, code: `${name}-required` } : valid;
-    if (!NAME_RE.test(value)) return { msg: msgs.invalid, code: `${name}-invalid` };
+    if (!pattern.test(value)) return { msg: msgs.invalid, code: `${name}-invalid` };
     return value.length >= min ? valid : { msg: msgs.short, code: shortCode };
   };
   const validators = {
     firstname: nameValidator('firstname', isFirstNameRequired, 3, {
       required: firstNameRequired, invalid: firstNameInvalid, short: firstNameTooShort,
-    }, 'firstname-too-short'),
+    }, 'firstname-too-short', FIRST_NAME_RE),
     lastname: nameValidator('lastname', isLastNameRequired, 1, {
       required: lastNameRequired, invalid: lastNameInvalid, short: lastNameTooShort,
-    }, 'lastname-invalid'),
+    }, 'lastname-invalid', LAST_NAME_RE),
     email: (el) => {
       const value = el.value.trim();
       if (!value) return isEmailRequired ? { msg: emailRequired, code: 'email-required' } : valid;
@@ -667,6 +624,7 @@ export default async function decorate(block) {
       return MOBILE_RE.test(digits) ? valid : { msg: mobileInvalid, code: 'mobile-invalid-format' };
     },
     consent: (el) => (el.checked ? valid : { msg: consentRequired, code: 'consent-required' }),
+    marketingConsent: (el) => (el.checked ? valid : { msg: consentRequired, code: 'marketing-consent-required' }),
   };
 
   const fieldWrap = (el) => el.closest('.field');
@@ -693,7 +651,9 @@ export default async function decorate(block) {
     errorEl(name).textContent = message;
     fields[name].setAttribute('aria-invalid', 'true');
     fields[name].setAttribute('aria-describedby', errorEl(name).id);
-    if (!shouldTrack || trackedErrorCode[name] === errorCode) return;
+    // required-field errors are reported only by the Get OTP bulk push
+    if (!shouldTrack || /-required$/.test(errorCode || '')) return;
+    if (trackedErrorCode[name] === errorCode) return;
     trackedErrorCode[name] = errorCode;
     trackFieldError('details', name, errorCode);
   };
@@ -720,8 +680,8 @@ export default async function decorate(block) {
   sanitize(fields.mobile, (v) => v.replace(/\D/g, '').replace(/^[0-5]+/, '').slice(0, 10), 'mobile-input-rejected');
   // digits only, max 6, no leading 0
   sanitize(fields.pincode, (v) => v.replace(/\D/g, '').replace(/^0+/, '').slice(0, PINCODE_LENGTH), 'pincode-input-rejected');
-  sanitize(fields.firstname, (v) => v.replace(/\P{L}/gu, ''), 'name-input-rejected');
-  sanitize(fields.lastname, (v) => v.replace(/\P{L}/gu, ''), 'name-input-rejected');
+  sanitize(fields.firstname, cleanFirstName, 'name-input-rejected');
+  sanitize(fields.lastname, cleanLastName, 'name-input-rejected');
   sanitize(fields.email, capTld, 'email-tld-too-long');
 
   // lowercase on blur, not per keystroke (which would move the caret)
@@ -873,20 +833,7 @@ export default async function decorate(block) {
     });
   });
 
-  async function api(path, payload) {
-    if (!apiBase) return { code: 'INTERNAL_ERROR' };
-    try {
-      const res = await fetch(`${apiBase}/${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json().catch(() => null);
-      return json && json.code ? json : { code: 'INTERNAL_ERROR' };
-    } catch {
-      return { code: 'NETWORK' }; // includes a rejected origin (its 403 has no CORS headers)
-    }
-  }
+  const api = (path, payload) => callApi(apiBase, path, payload);
 
   function busy(on) {
     inFlight = on;
@@ -1015,38 +962,45 @@ export default async function decorate(block) {
     verificationToken = verified.data.verificationToken;
     track('otpVerified', { step: 'otp-verify', otpStatus: 'verified' });
 
-    // everything was collected on the first screen, so the lead is submitted now;
-    // the API still takes a single fullName as well as the parts
+    // everything was collected on the first screen, so the lead is submitted now, in the
+    // lead API's shape (the same on the home page and the dealer microsite, which only
+    // changes the form type and adds the dealer: register-form-booking.js)
     const q = new URLSearchParams(window.location.search);
     const firstName = fields.firstname.value.trim();
     const lastName = fields.lastname.value.trim();
     const email = fields.email.value.trim().toLowerCase();
     const pincode = fields.pincode?.value.trim() || '';
     const phone = phoneDigits();
+    // the second consent covers marketing, personalisation and advertising (event invites)
+    const marketing = !!fields.marketingConsent?.checked;
     track('formSubmitAttempt', { step: 'confirm' });
+    // attribution: current-page params win; persisted ones (scripts/utils/attribution.js)
+    // fill in whatever this page doesn't carry; only the values there are, flat
+    const utm = {
+      ...getAttribution(),
+      ...Object.fromEntries(
+        Object.entries(UTM_PARAMS)
+          .map(([k, param]) => [k, q.get(param) || ''])
+          .filter(([, v]) => v !== ''),
+      ),
+    };
     const created = await api('lead-submit', {
-      fullName: `${firstName} ${lastName}`.trim(),
-      firstName,
+      firstMiddleName: firstName,
       lastName,
       email,
-      pincode,
-      phone,
-      consent: {
-        granted: fields.consent.checked,
-        text: form.querySelector('.consent-text').textContent.trim(),
-      },
+      mobile: phone,
       verificationToken,
-      ...leadExtras(),
-      // current-page params win; persisted ones (scripts/utils/attribution.js)
-      // fill in whatever this page doesn't carry
-      utm: {
-        ...getAttribution(),
-        ...Object.fromEntries(
-          Object.entries(UTM_PARAMS)
-            .map(([k, param]) => [k, q.get(param) || ''])
-            .filter(([, v]) => v !== ''),
-        ),
-      },
+      pinCode: pincode,
+      formType: FORM_TYPE,
+      privacyConsent: fields.consent.checked,
+      marketingConsent: marketing,
+      personalization: marketing,
+      modelEventInvites: marketing,
+      ...Object.fromEntries(Object.entries(UTM_LEAD_KEYS)
+        .filter(([k]) => utm[k])
+        .map(([k, key]) => [key, utm[k]])),
+      // the Booking style's form type and dealer (register-form-booking.js) replace or add to these
+      ...(await leadExtras()),
     });
     verificationToken = null; // single-use, consumed by the server either way
     busy(false);
@@ -1112,7 +1066,15 @@ export default async function decorate(block) {
     clearOtpBoxes();
     setScreen('fields');
     setStatus('fields', '');
-    fields.mobile.focus();
+    // a pop-up (Booking's OTP dialog) closes first: closing hands focus back to what opened it
+    block.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+    // the number to change, in view and focused (still in the click, so phones open the keyboard)
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const phone = window.matchMedia('(width < 900px)').matches;
+    (fields.mobile.closest('.field') || fields.mobile).scrollIntoView({
+      behavior: calm ? 'instant' : 'smooth', block: phone ? 'center' : 'nearest',
+    });
+    fields.mobile.focus({ preventScroll: true });
   };
   changeBtn.addEventListener('click', returnToFields);
   back.addEventListener('click', returnToFields);
@@ -1144,7 +1106,14 @@ export default async function decorate(block) {
       getScreen: () => screen,
       requestCode: () => requestCode(false),
       requestSent: requestSentRow?.querySelector(':scope > div') || requestSentRow,
-      map: { name: rowText(mapNameRow), address: rowText(mapAddressRow) },
+      map: {
+        name: rowText(mapNameRow),
+        address: rowText(mapAddressRow),
+        coordinates: rowText(mapCoordsRow),
+      },
+      // Find Us Card (the Booking style's wayfind option): region, city, PIN, note
+      wayfind: Object.fromEntries(['region', 'city', 'pin', 'note']
+        .map((key, i) => [key, rowText(wayfindRows[i])])),
       setLeadExtras: (fn) => { leadExtras = fn; },
       setAfterFieldsValid: (fn) => { afterFieldsValid = fn; },
     });

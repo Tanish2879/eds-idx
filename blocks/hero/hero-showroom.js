@@ -4,6 +4,7 @@
 // paragraph followed by its value) becomes a row of the info card under the slide's text.
 
 import { inEditor } from '../../scripts/utils/common.js';
+import { getPageDealer } from '../../scripts/utils/dealer-api.js';
 
 /**
  * The bold label a paragraph starts with, or null.
@@ -14,6 +15,21 @@ function leadingLabel(p) {
   const first = [...p.childNodes]
     .find((n) => n.nodeType !== Node.TEXT_NODE || n.textContent.trim());
   return first?.nodeType === Node.ELEMENT_NODE && first.matches('strong, b') ? first : null;
+}
+
+/**
+* A link in a card value (e.g. a tel: phone number) back to a plain link: hero.js has made every
+* link of the Text a CTA button by the time the card is built.
+* @param {HTMLAnchorElement} link
+*/
+function plainLink(link) {
+  if (!link.classList.contains('cta')) return;
+  const text = (link.querySelector('.cta-label') || link).textContent.trim();
+  if (link.getAttribute('aria-label') === text) link.removeAttribute('aria-label');
+  link.classList.remove('cta', 'button', 'cta-primary', 'cta-secondary', 'cta-v2', 'glitch');
+  if (!link.classList.length) link.removeAttribute('class');
+  delete link.dataset.cta;
+  link.textContent = text;
 }
 
 // how long the photo wipe runs (hero-showroom.css --sr-wipe-ms), plus a frame to settle
@@ -210,7 +226,10 @@ export default function decorateShowroom(block, textCell) {
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
-    if (value) dd.append(...value.childNodes);
+    if (value) {
+      value.querySelectorAll('a').forEach(plainLink);
+      dd.append(...value.childNodes);
+    }
     item.append(dt, dd);
     card.append(item);
   });
@@ -225,6 +244,14 @@ export default function decorateShowroom(block, textCell) {
   rows.forEach(({ source }) => source.forEach((p) => p.remove()));
   const contents = block.querySelector(':scope > .slide-contents');
   (contents || textCell).after(card);
+  // the Address row from the Dealer API (by the page's Dealer Code), once it answers
+  const isAddress = (row) => /^address$/i.test(row.firstChild.textContent.trim());
+  const addressRow = [...card.children].find(isAddress);
+  if (addressRow) {
+    getPageDealer().then((dealer) => {
+      if (dealer?.full) addressRow.lastChild.textContent = dealer.full;
+    });
+  }
   if (contents) {
     breakSentences(contents);
     fitHeadings(contents);

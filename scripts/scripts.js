@@ -16,13 +16,15 @@ import {
 } from './aem.js';
 import { pushPageView, pushPageError } from './utils/pageview.js';
 import { initGlitch } from './utils/glitch.js';
-import { BLOCK_TYPES } from './utils/datalayer.js';
+import { BLOCK_TYPES, linkCta } from './utils/datalayer.js';
 import { fetchPlaceholders } from './utils/common.js';
+import applyDealerName from './utils/dealer-name.js';
 import {
   loadSectionStyles, decorateSectionStyles, normalizeSectionStyles, FREE_SCROLL_CLASS,
 } from './utils/section-styles.js';
 import { wasReferred } from './utils/referral.js';
 import { captureAttribution } from './utils/attribution.js';
+import ctaLocationOf from './utils/cta-metadata.js';
 
 /**
  * Moves all the attributes from a given elmenet to another given element.
@@ -163,6 +165,13 @@ export function decorateButtons(main) {
     } else {
       a.classList.add('secondary');
       em.replaceWith(a);
+    }
+
+    // buttons in blocks, header, footer, floater and detached fragments tag themselves
+    if (a.isConnected && !a.closest('.block, header, nav, footer, .floater')) {
+      if (!a.dataset.cta) {
+        a.dataset.cta = linkCta(a, ctaLocationOf(a));
+      }
     }
   });
 }
@@ -359,6 +368,10 @@ async function loadEager(doc) {
   // block styles for a theme live in each block's CSS under body.{theme}
   const theme = getMetadata('theme').trim().toLowerCase();
   if (PAGE_THEMES.includes(theme)) loadCSS(`${window.hlx.codeBasePath}/styles/theme-${theme}.css`);
+  // the Combat page's section snap, enabled by the page property "Snap Fixes"
+  if (getMetadata('snap-fixes').trim().toLowerCase() === 'combat') {
+    document.body.classList.add('snap-combat');
+  }
 
   // Adobe Client Data Layer must exist before any block decorates and before
   // the pageView push, so it is the first thing set up in the eager phase.
@@ -380,6 +393,8 @@ async function loadEager(doc) {
   if (main) {
     if (window.isErrorPage) await loadErrorPage(main);
     decorateMain(main);
+    // dealer pages: the page title as the dealer's name in the copied template text
+    applyDealerName(main, main);
     // section-style CSS downloads alongside the first section, which stays
     // hidden until it's in, so it never shows unstyled
     const sectionCss = loadSectionStyles(main);
@@ -453,6 +468,14 @@ async function loadLazy(doc) {
 
   await loadSections(main);
   decorateSectionStyles(main);
+
+  // text laid out behind the fixed header slides down below it (not for standalone fragments)
+  if (main && !isFragmentDocument()) {
+    import('./header-clear.js')
+      .then(({ default: initHeaderClear }) => initHeaderClear(main))
+      // eslint-disable-next-line no-console
+      .catch((err) => console.error('header clear init failed', err));
+  }
 
   // side navigation, only on pages with sections labelled for it (Section model navLabel)
   if (main?.querySelector(':scope > .section[data-navlabel]')) {

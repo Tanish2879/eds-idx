@@ -1,7 +1,7 @@
 import { queryArticles, DEFAULT_INDEX, contentTypeOf } from '../../scripts/articles.js';
 import { buildArticleCard } from '../../scripts/article-card.js';
 import { parseTabRows, buildTabBar } from '../../scripts/article-tabs.js';
-import { categoryTokenOf } from '../../scripts/utils/article-data.js';
+import { filterTokenOf } from '../../scripts/utils/article-data.js';
 import {
   dataLayerPush, interaction, token, componentOf,
 } from '../../scripts/utils/datalayer.js';
@@ -162,14 +162,17 @@ export default async function decorate(block) {
       // buildTabBar only calls onSelect on a genuine change, never a repeat
       // click of the already-selected tab, so no extra dedup is needed here.
       const tab = tabs[index];
+      const interest = token(filterTokenOf(tab)) || 'all';
       dataLayerPush({
         event: 'ctaClick',
         cta: {
+          key: `${LOCATION}:${interest}:filter`,
           location: LOCATION,
-          interest: token(categoryTokenOf(tab)) || 'all',
+          interest,
           action: 'filter',
           type: 'action',
           text: (tab.label || '').trim().slice(0, 100),
+          position: index + 1,
           referrer: document.referrer || null,
           currentPage: window.location.href,
           nextPage: null,
@@ -245,7 +248,7 @@ export default async function decorate(block) {
       }
 
       const contentType = contentTypeOf(indexPath);
-      const filterToken = categoryTokenOf(activeTab) || 'all';
+      const filterToken = filterTokenOf(activeTab) || 'all';
       const batchStart = currentOffset;
       result.items.forEach((item, i) => list.append(buildArticleCard(item, {
         prefix: 'blog-card',

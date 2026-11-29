@@ -31,7 +31,8 @@ main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-c
 }
 
 /* eyebrow ("From the newsroom") */
-main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper > p {
+main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper > p,
+main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper .prosemirror-editor p {
   margin: 0;
   font-family: var(--font-family-base);
   font-weight: var(--font-weight-medium);
@@ -216,7 +217,8 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
     padding-bottom: 0;
   }
 
-  main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper > p {
+  main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper > p,
+  main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper .prosemirror-editor p {
     font-size: calc(12 * var(--rbn-p));
     font-weight: var(--font-weight-regular);
     line-height: 1.33;
@@ -277,6 +279,16 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
       display: block;
       height: 100%;
     }
+  }
+
+  /* dealer pages: the photo takes the height left, up to 324 (no 100cqh: in a No Snap section
+     the row's container height came out 0, hiding the photos) */
+  main:has(.hero.dealer) .related-blogs.left .related-blogs-card {
+    flex-basis: calc(300 * var(--rbn-p));
+  }
+
+  main:has(.hero.dealer) .related-blogs.left .related-blogs-card-media {
+    max-height: calc(324 * var(--rbn-p));
   }
 
   .related-blogs.left .related-blogs-card-link:focus-visible {
@@ -358,7 +370,8 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
   /* this build of New Science sets its text lower in the line than the source's: the
      eyebrow, heading, button label and card titles are lifted back onto the source's baselines
      (1.3, 2.7, 3.6 and 2.4 of --rbn-u), the boxes and the head's height unchanged */
-  main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper > p {
+  main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper > p,
+  main > .section:has(> .related-blogs-wrapper > .related-blogs.left) > .default-content-wrapper .prosemirror-editor p {
     margin-top: calc(-1.3 * var(--rbn-u));
     font-size: max(11px, calc(12 * var(--rbn-u)));
   }
@@ -377,6 +390,33 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
     height: calc(48 * var(--rbn-u));
     padding-top: calc(7.1 * var(--rbn-u));
     font-size: max(11px, calc(12 * var(--rbn-u)));
+  }
+
+  main:has(.hero.dealer) .related-blogs.left a.related-blogs-view-all.button:any-link {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(8 * var(--rbn-u));
+    width: fit-content;
+    min-width: 0;
+    height: calc(48 * var(--rbn-u));
+    min-height: 0;
+    margin: 0;
+    padding: calc(3 * var(--rbn-u)) calc(32 * var(--rbn-u)) calc(4 * var(--rbn-u));
+    border: none;
+    border-radius: calc(8 * var(--rbn-u));
+    background-color: #000;
+    color: #fff;
+    font-family: var(--font-family-base);
+    font-size: max(11px, calc(12 * var(--rbn-u)));
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
   }
 
   .related-blogs.left .related-blogs-cards {
@@ -426,5 +466,21 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
     -webkit-line-clamp: 3;
     line-clamp: 3;
     font-size: max(12px, calc(14 * var(--rbn-u)));
+  }
+}
+
+/* Universal Editor: its canvas grows to fit the page, so no size here may follow the screen's
+   height (it would grow with the canvas, without end): the frame follows the width only */
+body:has([data-aue-resource]) main > .section:has(> .related-blogs-wrapper > .related-blogs.left) {
+  --rbn-u: clamp(0.85px, 100vw / 390, 1.3px);
+
+  @media (width < 900px) {
+    --rbn-p: clamp(0.75px, 100vw / 375, 1.6px);
+  }
+
+  @media (width >= 900px) {
+    --rbn-u: calc(100vw / 1280);
+
+    padding-top: calc(116 * var(--rbn-u));
   }
 }

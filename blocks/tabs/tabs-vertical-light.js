@@ -1,6 +1,7 @@
 // Tabs "Vertical" in a Light section
 
 import { inEditor, onAuthor } from '../../scripts/utils/common.js';
+import { token } from '../../scripts/utils/datalayer.js';
 
 // tabs the style takes (the Style field's help); the layout keeps room for SLOTS of them
 const TABS_MIN = 3;
@@ -212,11 +213,15 @@ export default function decorateVerticalLight(block) {
   const buttons = [...list.querySelectorAll(':scope > .tabs-tab')];
   const panels = [...block.querySelectorAll(':scope > .tabs-panel')];
   // the name in a span of its own, so a long one can end in an ellipsis
-  buttons.forEach((button) => {
+  buttons.forEach((button, i) => {
     const label = document.createElement('span');
     label.className = 'tabs-tab-label';
     label.append(...button.childNodes);
     button.append(label);
+    const name = label.textContent.trim();
+    button.dataset.cta = `tabs:${token(name) || `tab-${i + 1}`}:filter`;
+    button.dataset.ctaPosition = String(i + 1);
+    button.dataset.ctaText = name;
   });
   const slots = Math.max(buttons.length, SLOTS);
   block.style.setProperty('--tabs-count', slots);
@@ -253,6 +258,11 @@ export default function decorateVerticalLight(block) {
     const thumb = document.createElement('div');
     thumb.className = 'tabs-thumb';
     thumb.dataset.index = i;
+    // a thumbnail click is the same choice as its tab, so it shares the tab's key
+    // (its forwarded .click() on the tab is untrusted and not counted twice)
+    thumb.dataset.cta = button.dataset.cta;
+    thumb.dataset.ctaPosition = String(i + 1);
+    thumb.dataset.ctaText = button.dataset.ctaText;
     if (img) {
       const small = document.createElement('img');
       small.src = img.currentSrc || img.src;

@@ -1,157 +1,31 @@
 // Section snap-scroll using GSAP Observer + ScrollToPlugin; skipped under prefers-reduced-motion.
 
-import { loadScript } from './aem.js';
-import { hasSectionStyle } from './utils/section-styles.js';
+// The parts that stand on their own are in section-snap/.
 
-const VENDOR = `${window.hlx.codeBasePath}/scripts/vendor`;
+import createBarCover from './section-snap/bar-cover.js';
+import createGeometry from './section-snap/geometry.js';
+import createKeyboardSettle, { typingField } from './section-snap/keyboard-settle.js';
+import { loadGsap, guardScrollUntilReady } from './section-snap/loader.js';
+import { blockScrollRegistry } from './section-snap/registry.js';
+import {
+  canScrollFurther, eventOrigin, isSelfScrollable, keepsScroll, resolveGesture, sidewaysScroller,
+  verticalScroller,
+} from './section-snap/scroll-dom.js';
+import createTextScroll, { textArea } from './section-snap/text-scroll.js';
+import isCombat from './section-snap/theme.js';
+import createWheelSpeed, { QUIET_MS } from './section-snap/wheel-speed.js';
 
-// Blocks that consume gestures to step their own content before the page advances.
-const blockScrollRegistry = new Map();
-
-/** Register a block's scroll controller */
-export function registerBlockScroll(sectionEl, controller) {
-  blockScrollRegistry.set(sectionEl, controller);
-}
-
-/** Unregister a block's scroll controller, calling `destroy` if provided */
-export function unregisterBlockScroll(sectionEl) {
-  const controller = blockScrollRegistry.get(sectionEl);
-  if (controller?.destroy) controller.destroy();
-  blockScrollRegistry.delete(sectionEl);
-}
-
-// no ScrollTrigger
-const GSAP_FILES = ['gsap.min.js', 'Observer.min.js', 'ScrollToPlugin.min.js'];
-
-// gsap first, then the plugins that register onto it
-async function loadGsap() {
-  if (!window.gsap) await loadScript(`${VENDOR}/gsap.min.js`);
-  await Promise.all([
-    window.Observer ? Promise.resolve() : loadScript(`${VENDOR}/Observer.min.js`),
-    window.ScrollToPlugin ? Promise.resolve() : loadScript(`${VENDOR}/ScrollToPlugin.min.js`),
-  ]);
-  return window.gsap;
-}
-
-/** Preloads GSAP while the page loads, so the engine starts without waiting on the network */
-export function preloadSectionSnap() {
-  if (window.gsap) return;
-  GSAP_FILES.forEach((file) => {
-    const href = `${VENDOR}/${file}`;
-    if (document.head.querySelector(`link[href="${href}"], script[src="${href}"]`)) return;
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'script';
-    link.href = href;
-    document.head.append(link);
-  });
-}
-
-// carry the background colour of the section (or footer) under each edge.
-const isFilled = (c) => !!c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
-
-// a node's colour, '' if see-through, null for a background picture
-function paintOf(node) {
-  const style = getComputedStyle(node);
-  if (style.backgroundImage !== 'none') return null;
-  return isFilled(style.backgroundColor) ? style.backgroundColor : '';
-}
-
-// the section's own colour, never its blocks' or animations' (the footer paints on its .footer)
-function colourOf(part) {
-  for (let node = part, depth = 0; node && depth < 3; node = node.firstElementChild, depth += 1) {
-    const paint = paintOf(node);
-    if (paint !== '') return paint || '';
-  }
-  return '';
-}
-
-export function initBarTint(main) {
-  if (!CSS.supports('-webkit-touch-callout', 'none')) return;
-  if (document.querySelector('[data-aue-resource]')) return;
-  const strips = ['top', 'bottom'].map((edge) => {
-    const strip = document.createElement('div');
-    strip.className = `bar-tint is-${edge}`;
-    strip.setAttribute('aria-hidden', 'true');
-    return strip;
-  });
-  // 100svh, the sections' height: innerHeight reaches behind the toolbar into the next section
-  const screen = document.createElement('div');
-  screen.style.cssText = 'position:absolute;top:0;height:100svh;visibility:hidden;pointer-events:none';
-  document.body.append(...strips, screen);
-
-  const tinted = {};
-  // from the layout (offsetTop), so a Wave In cut doesn't switch the top bar early
-  const tint = () => {
-    const parts = [...main.querySelectorAll(':scope > .section'), document.querySelector('footer')]
-      .filter(Boolean);
-    const end = Math.max(0, document.body.offsetHeight - window.innerHeight);
-    const y = Math.min(Math.max(0, window.scrollY), end);
-    const view = screen.offsetHeight || window.innerHeight;
-    [['top', y + 0.5], ['bottom', y + view - 0.5]].forEach(([edge, at]) => {
-      const part = parts.find((el) => el.offsetTop <= at && el.offsetTop + el.offsetHeight > at);
-      if (!part) return;
-      const colour = colourOf(part);
-      if (colour === tinted[edge]) return;
-      tinted[edge] = colour;
-      if (colour) document.body.style.setProperty(`--bar-tint-${edge}`, colour);
-      else document.body.style.removeProperty(`--bar-tint-${edge}`);
-    });
-  };
-  tint();
-  window.addEventListener('scroll', tint, { passive: true });
-  window.addEventListener('resize', tint, { passive: true });
-  // a few times a second too, for animations that change a section in place
-  window.setInterval(() => { if (!document.hidden) tint(); }, 250);
-}
-
-/** While GSAP loads, native scrolling is held by CSS (`html:not(.snap-ready)`) */
-function guardScrollUntilReady() {
-  const root = document.documentElement;
-
-  let pending = 0;
-  let touchStartY = null;
-  const onWheel = (e) => {
-    if (e.deltaY) pending = e.deltaY > 0 ? 1 : -1;
-    e.preventDefault();
-  };
-  const onTouchStart = (e) => { touchStartY = e.touches[0]?.clientY ?? null; };
-  const onTouchMove = (e) => {
-    const y = e.touches[0]?.clientY;
-    if (touchStartY !== null && y !== undefined && Math.abs(touchStartY - y) > 10) {
-      pending = touchStartY > y ? 1 : -1;
-    }
-    e.preventDefault();
-  };
-  const onKeyDown = (e) => {
-    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-    if (e.key === 'ArrowDown' || e.key === 'PageDown') pending = 1;
-    else if (e.key === 'ArrowUp' || e.key === 'PageUp') pending = -1;
-    else return;
-    e.preventDefault();
-  };
-
-  window.addEventListener('wheel', onWheel, { passive: false });
-  window.addEventListener('touchstart', onTouchStart, { passive: true });
-  window.addEventListener('touchmove', onTouchMove, { passive: false });
-  window.addEventListener('keydown', onKeyDown);
-
-  return {
-    release() {
-      root.classList.add('snap-ready');
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('touchstart', onTouchStart);
-      window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('keydown', onKeyDown);
-      return pending;
-    },
-  };
-}
+export { default as initBarTint } from './section-snap/bar-tint.js';
+export { preloadSectionSnap } from './section-snap/loader.js';
+export { registerBlockScroll, unregisterBlockScroll } from './section-snap/registry.js';
 
 /** Wire up section-by-section snapping with GSAP */
 export default async function initSectionSnap(main) {
   const sections = [...main.querySelectorAll(':scope > .section')];
   if (sections.length < 2) return;
+  // every section is No Snap (not a runway): the browser scrolls the page freely
+  if (sections.every((section) => section.classList.contains('no-snap')
+    && !section.classList.contains('scroll-runway'))) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // not in Universal Editor: snapping fights authors scrolling the canvas
   if (document.querySelector('[data-aue-resource]')) return;
@@ -173,69 +47,45 @@ export default async function initSectionSnap(main) {
     return;
   }
   gsap.registerPlugin(Observer, ScrollToPlugin);
+  const combat = isCombat();
 
   const footer = document.querySelector('footer');
-  // the footer's scroll-margin-top (footer.css)
-  const footerRoom = () => (footer ? parseFloat(getComputedStyle(footer).scrollMarginTop) || 0 : 0);
-
-  // each section top, plus one final stop for the footer
-  const getStops = () => {
-    const stops = sections.map((section) => section.offsetTop
-      + (blockScrollRegistry.get(section)?.stopOffset?.() ?? 0));
-    if (footer && footer.offsetHeight > 0) {
-      const vh = window.innerHeight;
-      const footerBottom = footer.offsetTop + footer.offsetHeight;
-      const footerTarget = Math.min(footer.offsetTop - footerRoom(), footerBottom - vh);
-      stops.push(Math.max(footerTarget, stops[stops.length - 1]));
-    }
-    return stops;
-  };
-
-  // .scroll-runway sections scroll natively while they fill the screen
-  const runways = sections.filter((section) => section.classList.contains('scroll-runway'));
-  const runwayEnd = (section) => section.offsetTop + section.offsetHeight - window.innerHeight;
-
-  // A footer that doesn't fit below the header reads like a runway
-  const footerIndex = sections.length;
-  const footerTall = () => !!footer
-    && footer.offsetHeight + footerRoom() > window.innerHeight + 1;
-  const activeRunways = () => (footerTall() ? [...runways, footer] : runways);
-  // where a runway starts: a section's top, or the footer's stop
-  const runwayTop = (el) => (el === footer ? footer.offsetTop - footerRoom() : el.offsetTop);
-  // `y` is inside runway `el` (give or take `slack` px)
-  const withinRunway = (el, y, slack) => y >= runwayTop(el) - slack
-    && (el === footer || y <= runwayEnd(el) + slack);
+  const {
+    viewH, getStops, runways, runwayEnd, footerIndex, footerTall, activeRunways,
+    runwayTop, withinRunway,
+  } = createGeometry({
+    sections,
+    footer,
+    // hairlines showed on phones only: on desktop the rounding left stops a pixel off
+    wholePixels: combat && window.matchMedia('(pointer: coarse)').matches,
+  });
+  // a phone's momentum can't be stopped: moves out of native scroll wait until it slows
+  const FAST_SCROLL = 0.4; // px/ms: an iPhone's momentum still runs on long above this
+  const CALM_WAIT_MS = 80; // checked again this often while it is fast
+  let nativeSpeed = 0;
+  let nativeY = window.scrollY;
+  let nativeAt = performance.now();
+  let goingUp = false; // the page's last move (of a pixel or more) was up
+  window.addEventListener('scroll', () => {
+    const now = performance.now();
+    const y = window.scrollY;
+    nativeSpeed = Math.abs(y - nativeY) / Math.max(1, now - nativeAt);
+    if (Math.abs(y - nativeY) >= 1) goingUp = y < nativeY;
+    nativeY = y;
+    nativeAt = now;
+  }, { capture: true, passive: true });
+  // native scroll still moving fast
+  // eslint-disable-next-line no-use-before-define
+  const coasting = () => !animating && nativeSpeed > FAST_SCROLL
+    && performance.now() - nativeAt < CALM_WAIT_MS;
 
   let index = 0;
   let animating = false;
   let inRunway = false;
 
-  const BAR_COVER_ABOVE = 150; // px, taller than any status bar / top address bar
-  const BAR_COVER_BELOW = 200; // px, taller than any floating address bar area
-  const barCover = CSS.supports('-webkit-touch-callout', 'none') ? document.createElement('div') : null;
-  const placeBarCover = () => {
-    if (!barCover) return;
-    // the page's own end (the cover, absolutely placed, isn't counted in it)
-    const end = document.body.offsetHeight;
-    const y = Math.min(Math.max(0, window.scrollY), Math.max(0, end - window.innerHeight));
-    // no strip below once the page is at the footer (on its stop, or in it when it scrolls)
-    const footerStop = footer
-      ? Math.min(runwayTop(footer), footer.offsetTop + footer.offsetHeight - window.innerHeight)
-      : Infinity;
-    const inFooter = y >= footerStop - 1;
-    const below = inFooter ? 0 : end - y - barCover.offsetHeight;
-    barCover.style.setProperty('--bar-cover-y', `${y}px`);
-    barCover.style.setProperty('--bar-cover-above', `${Math.max(0, Math.min(BAR_COVER_ABOVE, y))}px`);
-    barCover.style.setProperty('--bar-cover-below', `${Math.max(0, Math.min(BAR_COVER_BELOW, below))}px`);
-  };
-  if (barCover) {
-    barCover.className = 'bar-cover';
-    barCover.setAttribute('aria-hidden', 'true');
-    document.body.append(barCover);
-    window.addEventListener('scroll', placeBarCover, { passive: true });
-    window.addEventListener('resize', placeBarCover, { passive: true });
-    placeBarCover();
-  }
+  const { barCover, placeBarCover } = createBarCover({
+    sections, footer, combat, viewH, runwayTop,
+  });
 
   // nearest stop to the current scroll position
   const syncIndex = () => {
@@ -244,7 +94,9 @@ export default async function initSectionSnap(main) {
     let nearest = 0;
     let best = Infinity;
     stops.forEach((top, i) => {
-      const d = Math.abs(top - y);
+      // a runway rests anywhere from its top to its end
+      const end = runways.includes(sections[i]) ? Math.max(top, runwayEnd(sections[i])) : top;
+      const d = Math.max(0, top - y, y - end);
       if (d < best) { best = d; nearest = i; }
     });
     index = nearest;
@@ -257,6 +109,13 @@ export default async function initSectionSnap(main) {
   // the element a stop belongs to: a section, or the footer for the final stop
   const stopElement = (i) => sections[i] || footer;
 
+  // touch screens: a swipe is answered faster and the move starts at speed (it carries on the
+  // keep the slower glide
+  const touchScreen = window.matchMedia('(pointer: coarse)');
+  const SNAP = () => (touchScreen.matches
+    ? { duration: 0.75, ease: 'power3.out' }
+    : { duration: 1.2, ease: 'power2.inOut' });
+
   // `align` (anchor links) also re-aligns a page that arrived off-stop at the same section
   const goTo = (target, align = false, motion = {}) => {
     const stops = getStops();
@@ -267,15 +126,18 @@ export default async function initSectionSnap(main) {
     const y = motion.step && clamped < index && runways.includes(sections[clamped])
       ? runwayEnd(sections[clamped])
       : stops[clamped];
-    const move = { from: stopElement(index), to: stopElement(clamped) };
+    // view: the screen height runway ends are measured with (wave-cut.js)
+    const move = { from: stopElement(index), to: stopElement(clamped), view: viewH() };
     index = clamped;
     animating = true;
+    // eslint-disable-next-line no-use-before-define
+    syncLock();
     document.dispatchEvent(new CustomEvent('snap:start', { detail: move }));
     // the Observer stays enabled through the tween so native scroll can't fight it
     gsap.to(window, {
       scrollTo: { y, autoKill: false },
-      duration: motion.duration ?? 1.2,
-      ease: motion.ease ?? 'power2.inOut',
+      duration: motion.duration ?? SNAP().duration,
+      ease: motion.ease ?? SNAP().ease,
       onUpdate: placeBarCover,
       onComplete: () => {
         animating = false;
@@ -284,19 +146,46 @@ export default async function initSectionSnap(main) {
     });
   };
 
+  // a glide to a point in a No Snap section (an anchor link, the side nav): the snap's own
+  // tween, so the free-scroll rules stand still while it runs; no snap:start / snap:end, as it
+  // lands on no stop (blocks read those as a snap arriving)
+  const glideTo = (y, i) => {
+    if (animating) return;
+    index = i;
+    animating = true;
+    // eslint-disable-next-line no-use-before-define
+    syncLock();
+    const full = SNAP().duration;
+    const screens = Math.abs(y - window.scrollY) / viewH();
+    gsap.to(window, {
+      scrollTo: { y, autoKill: false },
+      duration: Math.min(full * 1.25, Math.max(full * 0.6, full * (0.4 + 0.2 * screens))),
+      ease: SNAP().ease,
+      onUpdate: placeBarCover,
+      onComplete: () => {
+        animating = false;
+        // eslint-disable-next-line no-use-before-define
+        syncLock();
+      },
+    });
+  };
+
   // trackpad/wheel momentum keeps firing after a step, which would read as a second gesture
-  const QUIET_MS = 200;
   const NEW_GESTURE_MIN = 10; // ignore the tiny deltas at the end of a momentum tail
   const NOTCH_MIN = 50; // a single mouse-wheel notch is ~100, well above any decayed tail
+  const NOTCH_GAP_MS = 100; // momentum events come much closer together than this
   let lastMag = 0;
   let lastNativeAt = -Infinity; // last wheel event handled by an inner scroller
   // A wheel delta that continues a momentum tail
   const isDecaying = (mag, prev) => (mag < NOTCH_MIN ? mag <= prev + 1 : mag < prev);
+  const { swipeRose, waitForRise } = createWheelSpeed();
   let locked = false;
+  // after leaving a .runway-stop runway, each step needs a new swipe
+  let tailHold = false;
   let unlockTimer;
   const armUnlock = () => {
     clearTimeout(unlockTimer);
-    unlockTimer = setTimeout(() => { locked = false; }, QUIET_MS);
+    unlockTimer = setTimeout(() => { locked = false; tailHold = false; }, QUIET_MS);
   };
   const lock = () => {
     locked = true;
@@ -308,6 +197,7 @@ export default async function initSectionSnap(main) {
   window.addEventListener('touchstart', () => {
     clearTimeout(unlockTimer);
     locked = false;
+    tailHold = false;
     touchDown = true;
     touchStepped = false;
   }, { capture: true, passive: true });
@@ -336,6 +226,9 @@ export default async function initSectionSnap(main) {
   // a gesture steps the current section's registered block first, while it has steps
   const handleDirection = (direction) => {
     if (animating || locked || navOpen() || (touchDown && touchStepped)) return;
+    // a swipe into a No Snap section is the browser's
+    // eslint-disable-next-line no-use-before-define
+    if (boundaryFree(direction)) return;
     lock();
     const controller = blockScrollRegistry.get(sections[index]);
     if (controller) {
@@ -356,6 +249,9 @@ export default async function initSectionSnap(main) {
       }
     }
     touchStepped = touchDown;
+    // never a snap move into a No Snap section
+    // eslint-disable-next-line no-use-before-define
+    if (noSnapSections.includes(sections[index + direction])) return;
     goTo(index + direction, false, { step: true });
   };
 
@@ -370,48 +266,6 @@ export default async function initSectionSnap(main) {
     onDown: () => handleDirection(-1),
   });
 
-  // a floating layer: fixed/absolute and clipped (replaced media excluded)
-  const isFloatingLayer = (node) => {
-    if (['IMG', 'VIDEO', 'CANVAS', 'OBJECT', 'EMBED'].includes(node.tagName)) return false;
-    // data-snap-passthrough opts content out; a nearer data-snap-hold opts it back in
-    if (node.closest('[data-snap-passthrough], [data-snap-hold]')?.matches('[data-snap-passthrough]')) return false;
-    const style = getComputedStyle(node);
-    return (style.position === 'fixed' || style.position === 'absolute') && style.overflowY !== 'visible';
-  };
-
-  // over a floating layer or a scrollable ancestor (either direction)
-  const isSelfScrollable = (el) => {
-    for (let node = el; node && node !== document.body; node = node.parentElement) {
-      if (node.tagName === 'IFRAME') return true;
-      if (isFloatingLayer(node)) return true;
-      const oy = getComputedStyle(node).overflowY;
-      if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  // `node` scrolls and has room left to move in `direction` (1 = down, -1 = up)
-  const canScrollFurther = (node, direction) => {
-    const oy = getComputedStyle(node).overflowY;
-    if (!(oy === 'auto' || oy === 'scroll') || node.scrollHeight <= node.clientHeight) return false;
-    const atTop = node.scrollTop <= 0;
-    // -1 tolerates sub-pixel rounding at the bottom edge
-    const atBottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
-    return direction > 0 ? !atBottom : !atTop;
-  };
-
-  // 'native' (leave it to a scrollable node), 'swallow' (floating layer), or null
-  const resolveGesture = (el, direction) => {
-    for (let node = el; node && node !== document.body; node = node.parentElement) {
-      if (node.tagName === 'IFRAME') return { mode: 'native', node }; // its scroll can't be read
-      if (canScrollFurther(node, direction)) return { mode: 'native', node };
-      if (isFloatingLayer(node)) return { mode: 'swallow' };
-    }
-    return null;
-  };
-
   // independent reasons to keep the Observer off, so clearing one can't re-enable it early
   let overOverlay = false;
   let selecting = false;
@@ -424,62 +278,21 @@ export default async function initSectionSnap(main) {
   const noSnapSections = sections.filter((section) => section.classList.contains('no-snap')
     && !section.classList.contains('scroll-runway'));
   const noSnapVisible = new Set();
+  // in or beside one, an inner scroll at its end carries on into the page (styles.css):
+  // otherwise a swipe on it into the free scroll moved nothing
+  sections.forEach((section, i) => {
+    const near = [sections[i - 1], section, sections[i + 1]];
+    section.classList.toggle('chains-scroll', near.some((s) => noSnapSections.includes(s)));
+  });
 
-  const textArea = (section) => section.querySelector(':scope > .default-content-wrapper');
-  const textSections = sections.filter((section) => section.children.length === 1
-    && textArea(section) && !noSnapSections.includes(section) && !runways.includes(section)
-    && !hasSectionStyle(section));
-  const navProbe = document.createElement('div');
-  navProbe.style.cssText = 'position:absolute;visibility:hidden;height:var(--nav-offset)';
-  const textHeight = (area) => {
-    const first = area.firstElementChild;
-    const last = area.lastElementChild;
-    if (!first) return 0;
-    const margin = (el, side) => parseFloat(getComputedStyle(el)[side]) || 0;
-    return last.getBoundingClientRect().bottom - first.getBoundingClientRect().top
-      + margin(first, 'marginTop') + margin(last, 'marginBottom');
-  };
-  const fitText = () => {
-    document.body.append(navProbe);
-    const nav = navProbe.offsetHeight;
-    navProbe.remove();
-    textSections.forEach((section) => {
-      const area = textArea(section);
-      const on = section.classList.contains('has-text-scroll');
-      // centred text taller than this would reach under the header
-      const room = section.clientHeight - 2 * nav;
-      const text = textHeight(area);
-      // a little slack, so it can't flip back and forth right at the limit
-      const tall = !blockScrollRegistry.has(section) && (on ? text > room - 8 : text > room);
-      if (tall !== on) section.classList.toggle('has-text-scroll', tall);
-    });
-  };
-  if (textSections.length) {
-    let fitFrame = 0;
-    const fitSoon = () => {
-      cancelAnimationFrame(fitFrame);
-      fitFrame = requestAnimationFrame(fitText);
-    };
-    const resized = new ResizeObserver(fitSoon);
-    textSections.forEach((section) => {
-      resized.observe(section);
-      [...textArea(section).children].forEach((el) => resized.observe(el));
-    });
-    document.fonts?.ready.then(fitSoon);
-    fitText();
-    // entering one: its text from the top, or from the end when coming back up
-    document.addEventListener('snap:start', ({ detail }) => {
-      if (!detail?.to?.classList?.contains('has-text-scroll')) return;
-      const area = textArea(detail.to);
-      const fromBelow = detail.from && detail.from.offsetTop > detail.to.offsetTop;
-      area.scrollTop = fromBelow ? area.scrollHeight : 0;
-    });
-  }
+  createTextScroll({ sections, noSnapSections, runways });
+
   // the current section's text scroll area, if it has one
   const currentTextArea = () => (sections[index]?.classList.contains('has-text-scroll')
     ? textArea(sections[index]) : null);
 
-  const EXIT_HOLD_MS = 500;
+  const EXIT_HOLD_MS = 250;
+  const RUNWAY_END_SLACK = 12; // px
   let exitHoldUntil = 0;
   const boundaryFree = (direction) => {
     if (animating || inRunway || noSnapVisible.size > 0 || navOpen()
@@ -488,13 +301,18 @@ export default async function initSectionSnap(main) {
     const controller = blockScrollRegistry.get(sections[index]);
     if (controller?.isBusy?.()) return false;
     if (direction > 0 ? controller?.canScrollDown?.() : controller?.canScrollUp?.()) return false;
+    // a runway opens downwards at its end (its own scroll can stop a few px short)
+    if (direction > 0 && runways.includes(sections[index])) {
+      return Math.abs(window.scrollY - runwayEnd(sections[index])) < RUNWAY_END_SLACK;
+    }
     return Math.abs(window.scrollY - getStops()[index]) < 2;
   };
 
   const html = document.documentElement;
+  // locked through every snap move too, so native momentum can't fight it
   const syncLock = () => html.classList.toggle(
     'snap-locked',
-    !inRunway && noSnapVisible.size === 0 && !boundaryFree(1) && !boundaryFree(-1),
+    animating || (!inRunway && noSnapVisible.size === 0 && !boundaryFree(1) && !boundaryFree(-1)),
   );
   document.addEventListener('snap:end', () => syncLock());
   const updateObserverState = () => {
@@ -543,10 +361,12 @@ export default async function initSectionSnap(main) {
       // step from the runway, not from the stop updateObserverState resynced to
       index = runwayIndex;
       lock();
+      if (stopElement(runwayIndex)?.classList.contains('runway-stop')) tailHold = true;
       const stops = getStops();
       const target = Math.min(Math.max(runwayIndex + direction, 0), stops.length - 1);
-      const remaining = Math.abs(stops[target] - window.scrollY) / window.innerHeight;
-      goTo(target, false, { duration: Math.min(1.2, Math.max(0.6, remaining * 1.2)) });
+      const remaining = Math.abs(stops[target] - window.scrollY) / viewH();
+      const full = SNAP().duration;
+      goTo(target, false, { duration: Math.min(full, Math.max(full / 2, remaining * full)) });
     };
     const glideStep = () => {
       const y = window.scrollY;
@@ -563,21 +383,50 @@ export default async function initSectionSnap(main) {
       glide = requestAnimationFrame(glideStep);
     };
 
+    let lastWheelAt = -Infinity;
     window.addEventListener('wheel', (e) => {
       if (!inRunway || animating || e.ctrlKey || navOpen()) return;
       const section = stopElement(runwayIndex);
       const top = runwayTop(section);
       const end = runwayEnd(section);
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      const next = (targetY ?? window.scrollY) + delta;
-      // out into a No Snap section: this wheel event scrolls the page natively
+      const now = performance.now();
+      // a new gesture: after a pause, or the speed rising again; in a FAQ section also a
+      // separate mouse wheel notch (with accordion.js, so scrolling on doesn't leave it stuck)
+      const gap = now - lastWheelAt;
+      const notch = gap > NOTCH_GAP_MS && Math.abs(delta) >= NOTCH_MIN
+        && !!section.matches?.('.faq-columns, .faq-center');
+      const fresh = gap > QUIET_MS || swipeRose() || notch;
+      lastWheelAt = now;
+      const from = targetY ?? window.scrollY;
+      const next = from + delta;
+      // into a No Snap section: let go only once the page reaches the runway's edge
       const way = (next > end + 1 && 1) || (next < top - 1 && -1);
-      if (way && intoNoSnap(way)) { release(); return; }
+      // measured from the page, not from the glide target
+      const toFree = !!way && intoNoSnap(way);
+      if (toFree && Math.abs(window.scrollY - (way > 0 ? end : top)) < RUNWAY_END_SLACK) {
+        release();
+        return;
+      }
       if (e.cancelable) e.preventDefault();
       else return; // already latched natively (rare): left to the scroll listener
+      // a .runway-stop section holds a swipe at its edge; only a new one leaves it
+      const holds = section.classList?.contains('runway-stop');
+      const atEdge = (edge) => Math.abs(from - edge) <= 1;
+      const leaves = (edge) => !holds || (fresh && atEdge(edge));
       // the footer ends the page: past its end there is nothing to hand over to
-      if (next > end + 1 && runwayIndex < footerIndex) { handOver(1); return; }
-      if (next < top - 1 && runwayIndex > 0) { handOver(-1); return; }
+      if (way > 0 && !toFree && runwayIndex < footerIndex && leaves(end)) {
+        waitForRise();
+        handOver(1);
+        return;
+      }
+      if (way < 0 && !toFree && runwayIndex > 0 && leaves(top)) {
+        waitForRise();
+        handOver(-1);
+        return;
+      }
+      // the swipe that reaches the edge stops there
+      if (holds && way && !atEdge(way > 0 ? end : top)) waitForRise();
       const clamped = Math.min(Math.max(next, top), end);
       if (!glide && Math.abs(delta) < SMOOTH_MIN) {
         window.scrollTo(0, clamped);
@@ -587,6 +436,87 @@ export default async function initSectionSnap(main) {
       targetY = clamped;
       if (!glide) glide = requestAnimationFrame(glideStep);
     }, { capture: true, passive: false });
+
+    // touch in a .runway-stop runway is driven here too, so iOS momentum can't carry past its edge
+    const TOUCH_SLOP = 6;
+    let drag = null;
+    let coast = 0;
+    const stopCoast = () => { cancelAnimationFrame(coast); coast = 0; };
+    // a footer taller than the screen too: native momentum fought the snap out of it
+    const holdsTouch = () => {
+      const el = stopElement(runwayIndex);
+      return inRunway && !animating && !navOpen()
+        && (el === footer || !!el?.classList?.contains('runway-stop'));
+    };
+    window.addEventListener('touchstart', (e) => {
+      stopCoast();
+      drag = null;
+      const el = e.composedPath ? e.composedPath()[0] : e.target;
+      if (e.touches.length !== 1 || !holdsTouch() || isSelfScrollable(el)
+        || sidewaysScroller(el)) return;
+      const t = e.touches[0];
+      drag = {
+        x: t.clientX, y: t.clientY, lastY: t.clientY, from: window.scrollY, at: performance.now(), v: 0, axis: '',
+      };
+    }, { capture: true, passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (!drag || e.touches.length !== 1) return;
+      if (!holdsTouch() || (!e.cancelable && !drag.axis)) { drag = null; return; }
+      const t = e.touches[0];
+      if (!drag.axis) {
+        const dx = Math.abs(t.clientX - drag.x);
+        const dy = Math.abs(t.clientY - drag.y);
+        if (dx < TOUCH_SLOP && dy < TOUCH_SLOP) { e.preventDefault(); return; }
+        drag.axis = dy > dx ? 'y' : 'x';
+      }
+      if (drag.axis !== 'y') return;
+      if (e.cancelable) e.preventDefault();
+      const section = stopElement(runwayIndex);
+      const top = runwayTop(section);
+      const end = runwayEnd(section);
+      const now = performance.now();
+      const delta = drag.lastY - t.clientY; // finger up = page down
+      const v = delta / Math.max(1, now - drag.at);
+      drag.v = drag.v * 0.2 + v * 0.8;
+      drag.lastY = t.clientY;
+      drag.at = now;
+      const next = window.scrollY + delta;
+      const way = (next > end + 1 && 1) || (next < top - 1 && -1);
+      // only a swipe that started at the edge leaves
+      const edge = way > 0 ? end : top;
+      const canLeave = way > 0 ? runwayIndex < footerIndex : runwayIndex > 0;
+      if (way && canLeave && Math.abs(drag.from - edge) <= 1) {
+        drag = null;
+        handOver(way);
+        return;
+      }
+      window.scrollTo(0, Math.min(Math.max(next, top), end));
+      placeBarCover();
+    }, { capture: true, passive: false });
+    const endDrag = () => {
+      if (!drag) return;
+      // momentum, stopping at the edge
+      let v = performance.now() - drag.at > 80 || drag.axis !== 'y' ? 0 : drag.v;
+      drag = null;
+      let last = performance.now();
+      const run = (now) => {
+        const dt = Math.max(1, now - last);
+        last = now;
+        v *= 0.995 ** dt;
+        if (Math.abs(v) < 0.02 || !holdsTouch()) { stopCoast(); return; }
+        const section = stopElement(runwayIndex);
+        const top = runwayTop(section);
+        const end = runwayEnd(section);
+        const y = Math.min(Math.max(window.scrollY + v * dt, top), end);
+        window.scrollTo(0, y);
+        placeBarCover();
+        if (y === top || y === end) { stopCoast(); return; }
+        coast = requestAnimationFrame(run);
+      };
+      coast = requestAnimationFrame(run);
+    };
+    window.addEventListener('touchend', endDrag, { capture: true, passive: true });
+    window.addEventListener('touchcancel', () => { drag = null; }, { capture: true, passive: true });
 
     const onRunwayScroll = () => {
       const y = window.scrollY;
@@ -615,11 +545,38 @@ export default async function initSectionSnap(main) {
         if (Math.abs(window.scrollY - stop) >= 2) window.scrollTo({ top: stop, behavior: 'instant' });
         return;
       }
+      // a finger still on the screen drags the page natively, and a touch scroll can't be
+      if (touchDown) return;
+      if (coasting()) {
+        setTimeout(onRunwayScroll, CALM_WAIT_MS);
+        return;
+      }
       handOver(direction);
     };
     window.addEventListener('scroll', onRunwayScroll, { passive: true });
     document.addEventListener('snap:end', onRunwayScroll);
     onRunwayScroll();
+
+    // a move started from outside the runway code (a link, the side navigation, window.snap)
+    // leaves the runway too: still marked inside it, the page was sent on again on arrival
+    document.addEventListener('snap:start', () => {
+      if (!inRunway) return;
+      release();
+    });
+
+    // the finger lifted outside the runway it was dragging: snap on, the way it left. The page
+    ['touchend', 'touchcancel'].forEach((type) => {
+      window.addEventListener(type, (e) => {
+        // eslint-disable-next-line no-use-before-define
+        if (e.touches.length || !inRunway || animating || wallCoast) return;
+        const y = window.scrollY;
+        const section = stopElement(runwayIndex);
+        if (!section || withinRunway(section, y, 1)) return;
+        html.classList.add('snap-locked');
+        window.scrollTo({ top: y, behavior: 'instant' });
+        handOver(y < runwayTop(section) ? -1 : 1);
+      }, { passive: true });
+    });
 
     // the footer changes height (it loads late, its accordion opens and closes)
     if (footer) {
@@ -662,21 +619,11 @@ export default async function initSectionSnap(main) {
   // capture, so the Observer is re-enabled before its own window listener sees this touch
   document.addEventListener('touchstart', clearSelecting, { capture: true, passive: true });
 
-  // composedPath()[0], not .target: shadow-DOM panels retarget .target to their host
-  const eventOrigin = (e) => (e.composedPath ? e.composedPath()[0] : e.target) || e.target;
-
   document.addEventListener('pointermove', (e) => setOverlayState(isSelfScrollable(eventOrigin(e))), { passive: true });
   document.addEventListener('touchstart', (e) => setOverlayState(isSelfScrollable(eventOrigin(e))), { capture: true, passive: true });
   // A sideways swipe always drifts vertically too, and the Observer would page on that drift
   const AXIS_LOCK = 6; // px of travel before the axis is decided
   const VERTICAL_BIAS = 1.8; // vertical must beat horizontal by this factor to count as vertical
-  const sidewaysScroller = (el) => {
-    for (let node = el; node && node !== document.body; node = node.parentElement) {
-      const ox = getComputedStyle(node).overflowX;
-      if ((ox === 'auto' || ox === 'scroll') && node.scrollWidth > node.clientWidth) return node;
-    }
-    return null;
-  };
   let zoneAxis = '';
   let zoneX = 0;
   let zoneY = 0;
@@ -684,16 +631,21 @@ export default async function initSectionSnap(main) {
   // this touch scrolls natively into a No Snap section (see boundaryFree)
   let zoneFree = false;
   let zoneFirstMove = false;
-  const verticalScroller = (el) => {
-    for (let node = el; node && node !== document.body; node = node.parentElement) {
-      if (node.tagName === 'IFRAME' || isFloatingLayer(node)) return null;
-      const oy = getComputedStyle(node).overflowY;
-      if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight) return node;
-    }
-    return null;
-  };
   let zoneVScroller = null;
   let zonePaged = false;
+  // a No Snap section partly on screen (`index` is stale there): the stop a swipe on `scroller`
+  // pages to, -1 when the browser scrolls it. Back to its section's own stop first; resting on
+  // that stop with the list at its end, on to a snapping neighbour
+  const freePageTarget = (scroller, direction) => {
+    const own = sections.findIndex((section) => section.contains(scroller));
+    if (own < 0 || noSnapSections.includes(sections[own])) return -1;
+    const ahead = (getStops()[own] - window.scrollY) * direction;
+    if (ahead >= 2) return own;
+    const next = sections[own + direction];
+    if (ahead <= -2 || canScrollFurther(scroller, direction)
+      || !next || noSnapSections.includes(next)) return -1;
+    return own + direction;
+  };
   window.addEventListener('touchstart', (e) => {
     zoneAxis = '';
     zoneScroller = null;
@@ -719,7 +671,10 @@ export default async function initSectionSnap(main) {
     if (zoneFirstMove) {
       zoneFirstMove = false;
       const onBoundary = boundaryFree(1) || boundaryFree(-1);
-      if (onBoundary && !boundaryFree(towards) && !zoneScroller && e.cancelable) e.preventDefault();
+      // (not a list with room that way: preventing the first move would freeze it)
+      const listMoves = zoneVScroller && canScrollFurther(zoneVScroller, towards);
+      if (onBoundary && !boundaryFree(towards) && !zoneScroller && !listMoves
+        && e.cancelable) e.preventDefault();
     }
     if (!zoneAxis) {
       const dx = Math.abs(e.touches[0].clientX - zoneX);
@@ -732,13 +687,17 @@ export default async function initSectionSnap(main) {
         e.stopPropagation();
         return;
       }
-      if (zoneAxis === 'y' && zoneVScroller && overOverlay
-        && !canScrollFurther(zoneVScroller, towards)) {
-        zonePaged = true;
-        e.stopPropagation();
-        if (e.cancelable) e.preventDefault();
-        handleDirection(towards);
-        return;
+      if (zoneAxis === 'y' && zoneVScroller && overOverlay) {
+        const free = noSnapVisible.size > 0;
+        const target = free ? freePageTarget(zoneVScroller, towards) : -1;
+        if (free ? target >= 0 : !canScrollFurther(zoneVScroller, towards)) {
+          zonePaged = true;
+          e.stopPropagation();
+          if (e.cancelable) e.preventDefault();
+          if (free) goTo(target, true);
+          else handleDirection(towards);
+          return;
+        }
       }
     }
     if (zoneAxis === 'x') {
@@ -772,7 +731,9 @@ export default async function initSectionSnap(main) {
     const mag = Math.abs(e.deltaY);
     if (locked) {
       // momentum only decays, so after the tween a strong or growing delta is a new gesture
-      if (!animating && mag >= NEW_GESTURE_MIN && (mag >= NOTCH_MIN || mag > lastMag * 1.5)) {
+      const isNew = tailHold ? swipeRose() : (mag >= NOTCH_MIN || mag > lastMag * 1.5);
+      if (!animating && mag >= NEW_GESTURE_MIN && isNew) {
+        if (tailHold) waitForRise();
         clearTimeout(unlockTimer);
         locked = false;
       } else {
@@ -839,8 +800,8 @@ export default async function initSectionSnap(main) {
     if (e.key === 'End') { e.preventDefault(); goTo(getStops().length - 1); }
   });
 
-  // snap to an anchor's section
-  const snapToHash = (hash) => {
+  // snap to an anchor's section; `instant` (a deep link on load) jumps into a No Snap one
+  const snapToHash = (hash, instant = false) => {
     if (!hash || hash === '#') return false;
     let target;
     try {
@@ -856,8 +817,12 @@ export default async function initSectionSnap(main) {
       const sectionTop = targetSection.offsetTop;
       const targetTop = target.getBoundingClientRect().top + window.scrollY;
       const top = targetTop - sectionTop < window.innerHeight ? sectionTop : targetTop;
-      window.scrollTo({ top, behavior: 'instant' });
-      index = sectionIndex;
+      if (instant || animating) {
+        window.scrollTo({ top, behavior: 'instant' });
+        index = sectionIndex;
+      } else {
+        glideTo(top, sectionIndex);
+      }
       return true;
     }
     goTo(sectionIndex >= 0 ? sectionIndex : getStops().length - 1, true);
@@ -891,9 +856,9 @@ export default async function initSectionSnap(main) {
 
   // deep link / reload: settle on the hash's stop, and once more after late layout shifts
   if (window.location.hash) {
-    snapToHash(window.location.hash);
+    snapToHash(window.location.hash, true);
     const realign = () => window.setTimeout(() => {
-      if (!animating) snapToHash(window.location.hash);
+      if (!animating) snapToHash(window.location.hash, true);
     }, 300);
     if (document.readyState === 'complete') realign();
     else window.addEventListener('load', realign, { once: true });
@@ -901,19 +866,20 @@ export default async function initSectionSnap(main) {
 
   // recompute after resize and layout shifts (the footer loads lazily, images settle by load)
   if (document.readyState !== 'complete') window.addEventListener('load', syncIndex, { once: true });
-  window.addEventListener('resize', () => { syncIndex(); });
+  // not mid-move: iOS Safari resizes as its bars change, and the move's target is already the index
+  window.addEventListener('resize', () => { if (!animating) syncIndex(); });
 
-  const typingField = (el) => el?.closest?.('input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"]), textarea, select, [contenteditable="true"]');
   const engineIdle = () => {
     if (animating || inRunway || overOverlay || selecting || mouseDown || navOpen()
       || noSnapVisible.size > 0) return false;
     const y = window.scrollY;
     return !activeRunways().some((r) => withinRunway(r, y, 2));
   };
-  // after leaving a text field: its section, held until the keyboard has closed (-1: none)
-  let keyboardSection = -1;
-  const restingOff = () => engineIdle() && !typingField(document.activeElement)
-    && keyboardSection < 0;
+  // out of a No Snap zone with the finger still down: settles when it lifts
+  let exitPending = false;
+  const restingOff = () => engineIdle() && !touchDown && !typingField(document.activeElement)
+    // eslint-disable-next-line no-use-before-define
+    && !keyboard.isHolding() && !exitPending;
   const jumpTo = (i) => {
     const top = getStops()[i];
     if (top === undefined) return;
@@ -925,30 +891,350 @@ export default async function initSectionSnap(main) {
     syncIndex();
     jumpTo(index);
   };
+  const holdAfterExit = () => {
+    lock();
+    exitHoldUntil = performance.now() + EXIT_HOLD_MS;
+    window.setTimeout(syncLock, EXIT_HOLD_MS + 20);
+  };
+  // touch: stop the momentum where it is, then glide to the nearest stop (a jump there shook)
+  const glideOutOfZone = () => {
+    exitPending = false;
+    if (animating || inRunway || noSnapVisible.size > 0 || navOpen()) return;
+    if (coasting()) {
+      setTimeout(() => { if (!touchDown) glideOutOfZone(); }, CALM_WAIT_MS);
+      return;
+    }
+    syncIndex();
+    holdAfterExit();
+    html.classList.add('snap-locked');
+    window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+    const away = Math.abs(getStops()[index] - window.scrollY) / viewH();
+    const full = SNAP().duration;
+    goTo(index, true, { duration: Math.min(full, Math.max(full / 2, away * full)) });
+  };
+  ['touchend', 'touchcancel'].forEach((type) => {
+    window.addEventListener(type, (e) => {
+      if (!e.touches.length && exitPending) glideOutOfZone();
+    }, { passive: true });
+  });
+  // No Snap zones are scrolled here (touch, wheel) and always end on the stops at their edges
+  // where a scroll in `direction` ends: a stop, ±Infinity with none that way, null if not ours
+  const wallToward = (direction) => {
+    if (!noSnapSections.length || animating || navOpen()) return null;
+    const y = window.scrollY;
+    // up out of a tall footer into a No Snap section above
+    const fromFooter = inRunway && direction < 0 && !!footer && y >= runwayTop(footer) - 2
+      && noSnapSections.includes(sections[footerIndex - 1]);
+    // down out of a runway's end into a No Snap section
+    const fromRunwayEnd = inRunway && direction > 0 && runways.includes(sections[index])
+      && noSnapSections.includes(sections[index + 1])
+      && Math.abs(y - runwayEnd(sections[index])) < RUNWAY_END_SLACK;
+    const fromRunway = fromFooter || fromRunwayEnd;
+    if (inRunway && !fromRunway) return null;
+    if (!fromRunway && !noSnapVisible.size && !boundaryFree(direction)) return null;
+    let nearest = Infinity;
+    let wall = null;
+    getStops().forEach((stop, i) => {
+      // a snapping section (or the footer) beyond a No Snap section, this way
+      if (noSnapSections.includes(sections[i])
+        || !noSnapSections.includes(sections[i - direction])) return;
+      const at = direction < 0 && runways.includes(sections[i]) ? runwayEnd(sections[i]) : stop;
+      const away = (at - y) * direction;
+      if (away > 1 && away < nearest) {
+        nearest = away;
+        wall = at;
+      }
+    });
+    if (wall !== null) return wall;
+    return noSnapVisible.size ? direction * Infinity : null;
+  };
+  const within = (value, min, max) => Math.min(max, Math.max(min, value));
+  // momentum here: slower and shorter than the browser's
+  const FLICK_MAX = 2; // px/ms, the fastest it starts
+  const FLICK_DECAY = 0.996; // per ms (the browser's is 0.998: it carried four times as far)
+  const WHEEL_PACE = 0.6; // of the wheel's own distance
+  let wallDrag = null;
+  let wallCoast = 0; // the momentum's frame, 0 when still
+  let wallCaught = false; // this touch stopped the momentum
+  const stopWallCoast = () => { cancelAnimationFrame(wallCoast); wallCoast = 0; };
+  // a touch begun during a snap move is taken once the move ends
+  let lateTouch = false;
+  const startWallDrag = (e) => {
+    // direction unknown yet: both ends
+    const up = wallToward(-1);
+    const down = wallToward(1);
+    if (up === null && down === null) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    wallDrag = {
+      up, down, origin: eventOrigin(e), x, y, lastY: y, at: performance.now(), v: 0, held: false,
+    };
+  };
+  window.addEventListener('touchstart', (e) => {
+    wallCaught = wallCoast !== 0;
+    stopWallCoast();
+    wallDrag = null;
+    lateTouch = false;
+    if (e.touches.length !== 1) return;
+    if (animating) {
+      lateTouch = true;
+      return;
+    }
+    startWallDrag(e);
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if (!wallDrag && lateTouch && !animating && e.touches.length === 1) {
+      lateTouch = false;
+      startWallDrag(e);
+      if (wallDrag && e.cancelable) e.preventDefault();
+    }
+    if (!wallDrag) return;
+    if (e.touches.length !== 1 || (!wallDrag.held && !e.cancelable)) { wallDrag = null; return; }
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (!wallDrag.held) {
+      const dx = Math.abs(x - wallDrag.x);
+      const dy = y - wallDrag.y; // finger down = page up
+      // decided on the first real move
+      if (!dx && !dy) { e.preventDefault(); return; }
+      const direction = dy > 0 ? -1 : 1;
+      const { up, down, origin } = wallDrag;
+      if (Math.abs(dy) <= dx || (direction < 0 ? up : down) === null
+        || keepsScroll(origin, direction)) { wallDrag = null; return; }
+      // dragged back no further than the other end or the start
+      const home = noSnapVisible.size ? null : window.scrollY;
+      wallDrag.min = up ?? home ?? -Infinity;
+      wallDrag.max = down ?? home ?? Infinity;
+      wallDrag.pos = window.scrollY;
+      wallDrag.start = window.scrollY;
+      wallDrag.held = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    // the snap mustn't page on it too
+    e.stopPropagation();
+    touchStepped = true;
+    const now = performance.now();
+    const delta = wallDrag.lastY - y;
+    wallDrag.v = wallDrag.v * 0.2 + (delta / Math.max(1, now - wallDrag.at)) * 0.8;
+    wallDrag.lastY = y;
+    wallDrag.at = now;
+    // follow the real position (Safari may shift it)
+    if (Math.abs(window.scrollY - wallDrag.pos) > 1) wallDrag.pos = window.scrollY;
+    wallDrag.pos = within(wallDrag.pos + delta, wallDrag.min, wallDrag.max);
+    window.scrollTo({ top: wallDrag.pos, behavior: 'instant' });
+    // clamped at the page's ends
+    if (Math.abs(wallDrag.pos - window.scrollY) > 1) wallDrag.pos = window.scrollY;
+    placeBarCover();
+  }, { capture: true, passive: false });
+  // once the section beyond shows, the momentum eases to rest exactly on its stop
+  const LAND_MIN_MS = 300;
+  const LAND_MAX_MS = 750;
+  const landOn = (wall, startY, speed) => {
+    let from = startY;
+    let d = wall - from;
+    const way = Math.sign(d);
+    // starts at the swipe's speed, ends at 0 on the stop
+    const v0 = Math.max(0, speed * way);
+    const T = within(v0 > 0.05 ? (2 * Math.abs(d)) / v0 : LAND_MAX_MS, LAND_MIN_MS, LAND_MAX_MS);
+    const start = performance.now();
+    let last = from;
+    const step = (now) => {
+      if (animating || navOpen()) { wallCoast = 0; return; }
+      // never below 0 (a frame can predate the start)
+      const t = Math.min(1, Math.max(0, (now - start) / T));
+      // carry on from where Safari moved the page (its toolbar)
+      const drift = window.scrollY - last;
+      if (Math.abs(drift) > 1) {
+        from += drift;
+        d = wall - from;
+      }
+      // quadratic ease-out
+      const y = from + d * (1 - (1 - t) ** 2);
+      window.scrollTo({ top: t >= 1 ? wall : y, behavior: 'instant' });
+      last = window.scrollY;
+      placeBarCover();
+      wallCoast = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    wallCoast = requestAnimationFrame(step);
+  };
+  // the finite stop a scroll `way` lands on once its section is on screen, else null
+  const landing = (min, max, pos, way) => {
+    const wall = way < 0 ? min : max;
+    if (!Number.isFinite(wall)) return null;
+    return Math.abs(wall - pos) < viewH() - 1 ? wall : null;
+  };
+  // a No Snap section marked data-snap-rest (the dealer form on phones) is seen in full: a
+  // scroll that set off before its edge rests with that edge on the screen's edge, and only the
+  // next one moves on to the stop beyond
+  const restBefore = (wall, way, start) => {
+    const rest = wall - way * viewH();
+    if ((rest - start) * way <= 1) return wall;
+    // the zone's edge at the wall: the section ending there (down) or starting there (up)
+    const edge = way > 0 ? wall : rest;
+    const marked = noSnapSections.some((section) => {
+      if (!section.hasAttribute('data-snap-rest')) return false;
+      const top = section.getBoundingClientRect().top + window.scrollY;
+      return Math.abs((way > 0 ? top + section.offsetHeight : top) - edge) < 2;
+    });
+    return marked ? rest : wall;
+  };
+
+  const endWallDrag = (e) => {
+    // a tap that stops the momentum presses nothing
+    if (wallCaught && e.cancelable) e.preventDefault();
+    wallCaught = false;
+    if (!wallDrag?.held) { wallDrag = null; return; }
+    const { min, max, start } = wallDrag;
+    let pos = window.scrollY;
+    let v = within(wallDrag.v, -FLICK_MAX, FLICK_MAX);
+    // none if the finger rested before lifting
+    if (e.type === 'touchcancel' || performance.now() - wallDrag.at > 80) v = 0;
+    // lands the way it swiped, even if the finger moved back a little
+    const swiped = Math.sign(pos - wallDrag.start) || Math.sign(wallDrag.v);
+    wallDrag = null;
+    if (v * swiped < 0 || Math.abs(v) < 0.3) v = 0;
+    // section already showing: land on its stop
+    const way = Math.sign(v) || swiped;
+    const now0 = way ? landing(min, max, pos, way) : null;
+    if (now0 !== null) {
+      landOn(restBefore(now0, way, start), pos, v);
+      return;
+    }
+    let last = performance.now();
+    const run = (now) => {
+      const dt = Math.max(0, now - last);
+      last = now;
+      v *= FLICK_DECAY ** dt;
+      if (Math.abs(v) < 0.02 || animating || navOpen()) { wallCoast = 0; return; }
+      const land = landing(min, max, pos, Math.sign(v));
+      if (land !== null) {
+        landOn(restBefore(land, Math.sign(v), start), pos, v);
+        return;
+      }
+      if (Math.abs(window.scrollY - pos) > 1) pos = window.scrollY;
+      pos = within(pos + v * dt, min, max);
+      window.scrollTo({ top: pos, behavior: 'instant' });
+      placeBarCover();
+      const ended = (v > 0 ? pos >= max : pos <= min) || Math.abs(pos - window.scrollY) > 1;
+      wallCoast = ended ? 0 : requestAnimationFrame(run);
+    };
+    if (v) wallCoast = requestAnimationFrame(run);
+  };
+  window.addEventListener('touchend', endWallDrag, { capture: true, passive: false });
+  window.addEventListener('touchcancel', endWallDrag, { capture: true, passive: true });
+  window.addEventListener('keydown', stopWallCoast, { capture: true, passive: true });
+  // no wheel scrolling during a snap move (trackpad momentum fought it)
+  window.addEventListener('wheel', (e) => {
+    // eslint-disable-next-line no-use-before-define
+    if ((animating || climbing) && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+  window.addEventListener('wheel', (e) => {
+    stopWallCoast();
+    if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || !e.cancelable) return;
+    const direction = Math.sign(e.deltaY);
+    const wall = wallToward(direction);
+    if (wall === null || keepsScroll(eventOrigin(e), direction)) return;
+    // slower than the browser's, never past the stop
+    e.preventDefault();
+    e.stopPropagation();
+    const delta = (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) * WHEEL_PACE;
+    const to = direction > 0 ? Math.min(wall, window.scrollY + delta)
+      : Math.max(wall, window.scrollY + delta);
+    window.scrollTo({ top: to, behavior: 'instant' });
+    placeBarCover();
+    if (to !== wall) return;
+    // on the stop: the rest of this swipe doesn't step on
+    holdAfterExit();
+    tailHold = true;
+    waitForRise();
+  }, { capture: true, passive: false });
+
+  // scrolling up through a No Snap zone: snap to the section above as soon as it shows
+  let climbing = false; // that snap move is running: the page stays locked until it lands
+  let calmTimer = 0;
+  const snapUpOutOfZone = () => {
+    clearTimeout(calmTimer);
+    if (!goingUp || !noSnapVisible.size || animating || inRunway || touchDown || navOpen()) return;
+    // the strict scroll lands it itself
+    if (wallCoast || wallDrag?.held) return;
+    if (coasting()) {
+      calmTimer = setTimeout(snapUpOutOfZone, CALM_WAIT_MS);
+      return;
+    }
+    const zoneTop = sections.indexOf(noSnapSections.find((section) => noSnapVisible.has(section)));
+    let i = zoneTop - 1;
+    while (i >= 0 && noSnapSections.includes(sections[i])) i -= 1;
+    const above = sections[i];
+    if (!above || above.getBoundingClientRect().bottom <= 1) return;
+    stopWallCoast();
+    wallDrag = null;
+    exitPending = false;
+    climbing = true;
+    html.classList.add('snap-locked');
+    window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+    holdAfterExit();
+    tailHold = true;
+    waitForRise();
+    // two frames (wheel blocked) so a late wheel scroll lands before the move measures the page
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!climbing || animating) return;
+      index = zoneTop;
+      const full = SNAP().duration;
+      const away = Math.abs(getStops()[i] - window.scrollY) / viewH();
+      goTo(i, true, { step: true, duration: Math.min(full, Math.max(full / 2, away * full)) });
+      if (!animating) {
+        climbing = false;
+        syncLock();
+      }
+    }));
+  };
+  document.addEventListener('snap:end', () => {
+    if (!climbing) return;
+    climbing = false;
+    syncLock();
+  });
+  // a finger that dragged the section into view snaps it as it lifts
+  window.addEventListener('touchend', (e) => {
+    if (!e.touches.length) snapUpOutOfZone();
+  }, { passive: true });
+
+  let barTimer = 0;
   const refreshNoSnap = () => {
     if (!noSnapSections.length) return;
     const wasIn = noSnapVisible.size > 0;
     let changed = false;
     noSnapSections.forEach((section) => {
       const { top, bottom } = section.getBoundingClientRect();
-      const visible = top < window.innerHeight - 0.5 && bottom > 0.5;
+      // on 100svh like the stops (innerHeight grows when iOS toolbars hide)
+      const visible = top < viewH() - 0.5 && bottom > 0.5;
       if (visible === noSnapVisible.has(section)) return;
       changed = true;
       if (visible) noSnapVisible.add(section);
       else noSnapVisible.delete(section);
     });
     // No Snap scrolls natively, so no black strips behind the bars there (styles.css)
-    barCover?.classList.toggle('is-off', noSnapVisible.size > 0);
+    // bar strips change once the page settles, not at every crossing
+    if (barCover) {
+      clearTimeout(barTimer);
+      barTimer = setTimeout(() => barCover.classList.toggle('is-off', noSnapVisible.size > 0), 200);
+    }
     if (wasIn && noSnapVisible.size === 0 && !animating && !inRunway) {
       // scrolled out of a No Snap zone: stop on the stop reached and hold there briefly
-      syncIndex();
-      jumpTo(index);
-      lock();
-      exitHoldUntil = performance.now() + EXIT_HOLD_MS;
-      window.setTimeout(syncLock, EXIT_HOLD_MS + 20);
+      if (!touchScreen.matches) {
+        syncIndex();
+        jumpTo(index);
+        holdAfterExit();
+      } else if (touchDown) {
+        exitPending = true;
+        // this swipe has had its move
+        touchStepped = true;
+        holdAfterExit();
+      } else {
+        glideOutOfZone();
+      }
     }
     if (changed) updateObserverState();
     else syncLock();
+    if (climbing) html.classList.add('snap-locked');
+    else snapUpOutOfZone();
   };
   window.addEventListener('scroll', refreshNoSnap, { passive: true });
   window.addEventListener('resize', refreshNoSnap, { passive: true });
@@ -961,64 +1247,17 @@ export default async function initSectionSnap(main) {
     restTimer = window.setTimeout(realign, 150);
   }, { passive: true });
   window.addEventListener('pageshow', () => { window.setTimeout(realign, 0); });
-  // focus moved outside the current section: jump to the section it is in (even a text field)
-  document.addEventListener('focusin', (e) => {
-    const el = e.target;
-    if (!el?.closest || stopElement(index)?.contains(el)) return;
-    let target = sections.findIndex((section) => section.contains(el));
-    if (target < 0 && footer?.contains(el)) target = getStops().length - 1;
-    if (target < 0) return;
-    window.setTimeout(() => { if (engineIdle()) jumpTo(target); }, 0);
-  });
-  // leaving a text field closes the keyboard and iOS scrolls back
-  let settleTimer = 0;
-  let maxTimer = 0;
-  let holdUntil = 0;
-  const releaseKeyboard = () => {
-    clearTimeout(settleTimer);
-    clearTimeout(maxTimer);
-    const target = keyboardSection;
-    if (target < 0) return;
-    const selected = selecting && !window.getSelection()?.isCollapsed;
-    if ((selected || mouseDown) && performance.now() < holdUntil) {
-      settleTimer = window.setTimeout(releaseKeyboard, 200);
-      return;
-    }
-    keyboardSection = -1;
-    // still typing (focus moved to another field, e.g. first → last name): keyboard stays open
-    if (typingField(document.activeElement)) return;
-    // not overOverlay: a touch on the form's own scroll area mustn't keep it off its stop
-    if (!animating && !inRunway && !navOpen() && noSnapVisible.size === 0) jumpTo(target);
-  };
-  // waits until the screen has stopped resizing and scrolling for a moment, at most 1.2s
-  const settleLater = (ms = 200) => {
-    clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(releaseKeyboard, ms);
-  };
-  const onKeyboardMove = () => { if (keyboardSection >= 0) settleLater(); };
-  window.visualViewport?.addEventListener('resize', onKeyboardMove);
-  window.visualViewport?.addEventListener('scroll', onKeyboardMove);
-  window.addEventListener('scroll', onKeyboardMove, { passive: true });
-  // a swipe or link moves the page on purpose: drop the hold
-  document.addEventListener('snap:start', () => {
-    if (keyboardSection < 0) return;
-    keyboardSection = -1;
-    clearTimeout(settleTimer);
-    clearTimeout(maxTimer);
-  });
-  document.addEventListener('focusout', (e) => {
-    if (!typingField(e.target)) return;
-    const section = sections.findIndex((s) => s.contains(e.target));
-    // a field outside the sections (e.g. the footer): settle on the nearest stop as before
-    if (section < 0) {
-      window.setTimeout(realign, 300);
-      return;
-    }
-    keyboardSection = section;
-    holdUntil = performance.now() + 5000;
-    settleLater(400);
-    clearTimeout(maxTimer);
-    maxTimer = window.setTimeout(releaseKeyboard, 1200);
+  const keyboard = createKeyboardSettle({
+    sections,
+    footer,
+    getStops,
+    currentElement: () => stopElement(index),
+    engineIdle,
+    jumpTo,
+    realign,
+    canSettle: () => !animating && !inRunway && !navOpen() && noSnapVisible.size === 0,
+    isSelecting: () => selecting,
+    isMouseDown: () => mouseDown,
   });
 
   // small public API: move one stop, or to a section (or its index)

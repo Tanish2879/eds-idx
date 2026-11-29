@@ -58,28 +58,31 @@ main > .section.light.cards-container:has(.cards.carousel) {
   .brochure-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
+    box-sizing: border-box;
     max-width: 100%;
+    height: 48px;
     min-height: 44px;
-    padding: 0;
+    padding: 0 20px;
     border: 0;
-    background: none;
+    border-radius: 12px;
+    background: #111;
     font-family: var(--font-family-base);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: var(--font-weight-medium);
     letter-spacing: 0.02em;
     text-transform: uppercase;
     white-space: nowrap;
-    color: inherit;
-    opacity: 0.7;
+    color: #fff;
+    opacity: 1;
     cursor: pointer;
-    transition: opacity 0.2s;
+    transition: background-color 0.25s;
 
     &::before {
       content: '';
       flex: 0 0 auto;
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       background-color: currentcolor;
       mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0 5-5m-5 5-5-5M4 21h16'/%3E%3C/svg%3E") center / contain no-repeat;
     }
@@ -87,7 +90,7 @@ main > .section.light.cards-container:has(.cards.carousel) {
     &:hover,
     &:focus-visible,
     &[aria-expanded="true"] {
-      opacity: 1;
+      background: #2e2e2e;
     }
 
     @media (width >= 600px) {
@@ -264,7 +267,7 @@ main > .section.light .cards.carousel {
   }
 
   .card-body {
-    --cta-gap: 16px;
+    --cta-gap: 12px;
 
     position: relative;
     inset: auto;
@@ -275,7 +278,7 @@ main > .section.light .cards.carousel {
     margin: 0;
     overflow: hidden;
     overflow-wrap: break-word;
-    padding: 18px 14px 14px;
+    padding: 16px 14px 14px;
     font-family: var(--font-family-base);
     font-size: 14px;
     font-weight: var(--font-weight-regular);
@@ -296,20 +299,32 @@ main > .section.light .cards.carousel {
       margin: 0;
     }
 
+    /* the tag: white caps on a black chip, as the prototype's .feat-card__tag */
     .label {
+      align-self: flex-start;
+      max-width: 100%;
+      padding: 4px 8px 3px;
+      border-radius: 6px;
       overflow: hidden;
+      background: #111;
       font-size: 12px;
       font-weight: var(--font-weight-semibold);
-      line-height: 1.3;
-      letter-spacing: 0.045em;
+      line-height: 1.2;
+      letter-spacing: 0.08em;
       text-overflow: ellipsis;
       text-transform: uppercase;
       white-space: nowrap;
-      color: rgb(0 0 0 / 55%);
+      color: var(--color-white);
+
+      @media (width >= 600px) {
+        padding: 7px 12px 6px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
     }
 
     .title {
-      margin-top: 10px;
+      margin-top: 8px;
       font-family: var(--font-family-display);
       font-size: 22px;
       font-weight: var(--font-weight-medium);
@@ -352,7 +367,7 @@ main > .section.light .cards.carousel {
         display: inline-block;
         box-sizing: border-box;
         max-width: 100%;
-        height: 40px;
+        height: 38px;
         padding: 0 24px;
         overflow: hidden;
         border: 1px solid #111;
@@ -361,7 +376,7 @@ main > .section.light .cards.carousel {
         font-family: var(--font-family-base);
         font-size: 12px;
         font-weight: var(--font-weight-regular);
-        line-height: 38px;
+        line-height: 36px;
         letter-spacing: 0.03em;
         text-align: center;
         text-decoration: none;
@@ -369,6 +384,11 @@ main > .section.light .cards.carousel {
         text-transform: uppercase;
         white-space: nowrap;
         color: #111;
+
+        @media (width >= 600px) {
+          height: 40px;
+          line-height: 38px;
+        }
       }
     }
 
@@ -391,6 +411,41 @@ main > .section.light .cards.carousel {
 
       &::after {
         content: "…";
+      }
+    }
+
+    /* small phones (narrow, or short like a 375×667 iPhone SE): a step smaller type so the
+       whole card text shows instead of being cut */
+    @media (width < 375px), (height < 760px) and (width < 600px) {
+      --cta-gap: 12px;
+
+      padding: 14px 12px 12px;
+      font-size: 12.5px;
+      line-height: 1.4;
+
+      .label {
+        padding: 3px 6px 2px;
+        font-size: 10px;
+      }
+
+      .title {
+        margin-top: 8px;
+        font-size: 18px;
+      }
+
+      .text {
+        margin-top: 8px;
+      }
+
+      > :first-child {
+        margin-top: 0;
+      }
+
+      .cta > a:any-link {
+        height: 34px;
+        padding: 0 18px;
+        font-size: 11px;
+        line-height: 32px;
       }
     }
   }

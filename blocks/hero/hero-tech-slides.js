@@ -151,6 +151,9 @@ function ctaData(a) {
     text: textOf(a.querySelector('.cta-label') || a),
     title: a.getAttribute('title') || '',
     target: a.getAttribute('target') || '',
+    // identity set at decoration, carried over to the shown button
+    key: a.dataset.cta || '',
+    label: a.dataset.ctaText || '',
   };
 }
 
@@ -216,7 +219,7 @@ function statsArea(info, baseCta) {
   };
 
   const label = baseCta?.querySelector('.cta-label');
-  return (list, cta, animate) => {
+  return (list, cta, animate, position) => {
     // the tiles: roll the changed text, or rebuild if the count differs
     const tiles = [...stats.children];
     if (tiles.length === list.length) {
@@ -247,6 +250,10 @@ function statsArea(info, baseCta) {
     else baseCta.removeAttribute('title');
     if (cta.target) baseCta.setAttribute('target', cta.target);
     else baseCta.removeAttribute('target');
+    // the shown button takes the identity and position of its slide; the hero's own follows
+    if (cta.key) baseCta.dataset.cta = cta.key;
+    baseCta.dataset.ctaText = cta.label || cta.text;
+    if (position) baseCta.dataset.ctaPosition = String(position);
     if (label && textOf(label) !== cta.text) {
       baseCta.setAttribute('aria-label', cta.text);
       roll(label, () => { label.textContent = cta.text; }, animate);
@@ -597,7 +604,8 @@ export default function decorateTechSlides(block, {
   const heroCtaData = ctaData(heroCta);
   const showInfo = (i, animate) => {
     const item = items[i];
-    setInfo(item?.stats || fallbackStats, item?.cta || heroCtaData, animate);
+    const position = item?.cta ? i + 1 : items.length + 1;
+    setInfo(item?.stats || fallbackStats, item?.cta || heroCtaData, animate, position);
   };
 
   // heading lines, laid out again when the copy changes width or the fonts arrive
@@ -662,6 +670,10 @@ export default function decorateTechSlides(block, {
     dot.type = 'button';
     dot.className = 'ts-dot';
     dot.setAttribute('aria-label', `Show slide ${i + 1} of ${items.length}`);
+    // swipes and auto-advance call dot.click() too; cta.js ignores untrusted clicks
+    dot.dataset.cta = `hero:slide-${i + 1}:view`;
+    dot.dataset.ctaPosition = String(i + 1);
+    dot.dataset.ctaText = `Show slide ${i + 1} of ${items.length}`;
     if (!i) dot.setAttribute('aria-current', 'true');
     const bar = document.createElement('span');
     bar.className = 'ts-dot-fill';

@@ -9,10 +9,14 @@
  */
 
 import {
-  dataLayerPush, interaction, token, componentOf,
+  dataLayerPush, interaction, token, componentOf, linkCta, refineCta, FILE_RE,
 } from './datalayer.js';
+import ctaLocationOf from './cta-metadata.js';
 
 let registered = false;
+
+// public toll-free numbers (1800 / 1860, optional +91): the only tel: allowed in nextPage
+const TOLL_FREE = /^(?:91)?(?:1800|1860)d{6,7}$/;
 
 /**
  * Readable text for cta.text. el.textContent alone runs sibling elements
@@ -63,19 +67,37 @@ export default function initCtaTracking() {
   registered = true;
 
   document.addEventListener('click', (clickEvent) => {
-    const el = clickEvent.target.closest('[data-cta]');
+    // auto-advancing carousels call button.click(); only real user clicks count
+    if (!clickEvent.isTrusted) return;
+    const el = clickEvent.target.closest('[data-cta], a[href]');
     if (!el) return;
+    if (!el.dataset.cta && el.tagName === 'A') {
+      // Global safety net for any button not already tagged by a specialized block
+      if (!el.dataset.cta && (el.classList.contains('button') || el.closest('.button-wrapper'))) {
+        el.dataset.cta = linkCta(el, ctaLocationOf(el));
+      }
+    }
+    if (!el.dataset.cta) return;
 
     // Do NOT name a variable `location` — it shadows window.location.
     const [rawLocation, rawInterest, rawAction] = el.dataset.cta.split(':');
     const ctaLocation = token(rawLocation);
-    const ctaInterest = token(rawInterest) || 'not-set';
-    const ctaAction = token(rawAction) || 'not-set';
     if (!ctaLocation) return; // malformed: suppress
 
     const href = el.getAttribute('href');
+    const { interest: ctaInterest, action: ctaAction } = refineCta(el, href, {
+      interest: token(rawInterest) || 'not-set',
+      action: token(rawAction) || 'not-set',
+    });
+    // keep the DOM in step with what is pushed
+    el.dataset.cta = `${ctaLocation}:${ctaInterest}:${ctaAction}`;
     let type = 'action';
     let nextPage = null;
+
+    // in-page anchor: type stays "action", nextPage keeps the hash
+    if (href && href.startsWith('#') && href.length > 1) {
+      nextPage = new URL(href, window.location.href).href;
+    }
 
     if (href && !href.startsWith('#')) {
       const destinationUrl = new URL(href, window.location.origin);
@@ -85,27 +107,50 @@ export default function initCtaTracking() {
         && destinationUrl.origin === window.location.origin
         && destinationUrl.pathname === window.location.pathname
         && destinationUrl.search === window.location.search;
+      nextPage = destinationUrl.href;
       if (!isSamePageAnchor) {
-        nextPage = destinationUrl.href;
         if (destinationUrl.origin !== window.location.origin) type = 'external';
-        else if (/\.(pdf|zip|docx?|xlsx?)$/i.test(destinationUrl.pathname)) type = 'download';
+        else if (FILE_RE.test(destinationUrl.pathname)) type = 'download';
         else type = 'navigation';
       }
 
       // Section 11: never push an email address or phone number, in any
       // format — must run after the block above, which otherwise leaves the
       // raw mailto:/tel: address in nextPage.
-      if (href.startsWith('mailto:') || href.startsWith('tel:')) nextPage = null;
+      // Sole exception: public toll-free numbers (TOLL_FREE).
+      if (href.startsWith('mailto:')) nextPage = null;
+      if (href.startsWith('tel:')) {
+        const digits = href.replace(/\D/g, '');
+        if (TOLL_FREE.test(digits)) {
+          nextPage = `tel:${digits}`;
+          type = 'external';
+        } else {
+          nextPage = null;
+        }
+      }
     }
+
+    const position = Number(el.closest('[data-cta-position]')?.dataset.ctaPosition) || null;
+    // data-cta-text wins; glitch links split the label into letters (textOf would
+    // read "R e g i s t e r"), so those use their aria-label
+    const letterSplit = el.matches('.glitch, .accordion-cta-glitch')
+      || !!el.querySelector('.glitch-char, .glitch-l');
+    const text = el.dataset.ctaText
+      || (letterSplit && el.getAttribute('aria-label'))
+      || textOf(el)
+      || el.getAttribute('aria-label')
+      || '';
 
     dataLayerPush({
       event: 'ctaClick',
       cta: {
+        key: `${ctaLocation}:${ctaInterest}:${ctaAction}`,
         location: ctaLocation,
         interest: ctaInterest,
         action: ctaAction,
         type,
-        text: (textOf(el) || el.getAttribute('aria-label') || '').slice(0, 100),
+        text: text.trim().slice(0, 100),
+        position,
         referrer: document.referrer || null,
         currentPage: window.location.href,
         nextPage,
@@ -114,5 +159,6 @@ export default function initCtaTracking() {
       component: componentOf(el),
       interaction: interaction('ctaClick'),
     });
-  });
+    // capture phase: so blocks that stopPropagation() are still counted
+  }, true);
 }

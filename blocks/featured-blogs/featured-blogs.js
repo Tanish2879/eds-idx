@@ -2,7 +2,7 @@ import { createOptimizedPicture } from '../../scripts/aem.js';
 import { queryArticles, DEFAULT_INDEX, contentTypeOf } from '../../scripts/articles.js';
 import { categoryOf } from '../../scripts/utils/article-data.js';
 import { tagArticleLink } from '../../scripts/article-card.js';
-import { token } from '../../scripts/utils/datalayer.js';
+import { linkCta } from '../../scripts/utils/datalayer.js';
 import {
   cellLink, cellVal, cellMultiVal, inEditor, onAuthor,
 } from '../../scripts/utils/common.js';
@@ -370,11 +370,8 @@ export default async function decorate(block) {
       link.className = 'featured-blogs-viewall button secondary';
       link.href = viewAll.href;
       link.textContent = viewAll.text;
-      // interest derived from the destination, e.g. "/blogs" -> "blogs"
-      if (!link.dataset.cta) {
-        const dest = token(viewAll.href.split('/').filter(Boolean).pop()) || 'not-set';
-        link.dataset.cta = `${LOCATION}:${dest}:view`;
-      }
+      if (!link.dataset.cta) link.dataset.cta = linkCta(link, LOCATION);
+      link.dataset.ctaPosition = '1';
       intro.append(link);
     }
     block.append(intro);
@@ -420,6 +417,8 @@ export default async function decorate(block) {
   prev.type = 'button';
   prev.className = 'featured-blogs-nav featured-blogs-prev';
   prev.setAttribute('aria-label', 'Previous blog');
+  prev.dataset.cta = 'featured-blogs:blog-prev:view';
+  prev.dataset.ctaText = 'Previous blog';
   const readMore = document.createElement('a');
   // the site's primary v2 button (glitch hover included)
   readMore.className = `featured-blogs-cta button ${readMoreField.variant}`;
@@ -428,6 +427,8 @@ export default async function decorate(block) {
   next.type = 'button';
   next.className = 'featured-blogs-nav featured-blogs-next';
   next.setAttribute('aria-label', 'Next blog');
+  next.dataset.cta = 'featured-blogs:blog-next:view';
+  next.dataset.ctaText = 'Next blog';
   if (isDissolve) {
     // header row: the heading only
     const header = document.createElement('div');
@@ -452,6 +453,9 @@ export default async function decorate(block) {
     dot.type = 'button';
     dot.className = 'featured-blogs-dot';
     dot.setAttribute('aria-label', `Show blog ${i + 1}`);
+    dot.dataset.cta = `featured-blogs:blog-${i + 1}:view`;
+    dot.dataset.ctaPosition = String(i + 1);
+    dot.dataset.ctaText = `Show blog ${i + 1}`;
     dotsWrap.append(dot);
     return dot;
   }) : [];

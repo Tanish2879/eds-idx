@@ -43,6 +43,21 @@
     height: 1000px;
   }
 
+  /* phones, the dealer form (Booking) in a No Snap section: it grows with its content and
+     scrolls with the page, not inside itself (register-form.js takes its section out of the
+     snap); other forms keep their one screen */
+  @media (width < 900px) {
+    main > .section.no-snap &.booking:not([data-aue-resource]) {
+      height: auto;
+      min-height: 100svh;
+
+      .content {
+        flex: none;
+        overflow-y: visible;
+      }
+    }
+  }
+
   /* mobile: 300 design px tall when there's room; on short screens it gives
      up height first (much higher shrink weight than .content), so the fixed
      15px intro and 18px heading floor never push the form off the screen.
@@ -84,6 +99,11 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-width: none; /* still scrolls, no bar */
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
 
     /* snapping sections only: No Snap ones, and one followed by a No Snap section (the snap
        leaves that boundary to native scroll), must let the scroll carry on into the page */
@@ -204,6 +224,15 @@
     .field {
       flex: 1 1 0;
       min-width: 0;
+    }
+  }
+
+  /* the second consent, 10 under the first (with the column's gap of 8, or 16 from 900px) */
+  .field:has(.consent) + .field:has(.consent) {
+    margin-top: calc(2 * var(--rf-u));
+
+    @media (width >= 900px) {
+      margin-top: calc(-6 * var(--rf-u));
     }
   }
 

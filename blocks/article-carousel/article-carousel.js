@@ -1,9 +1,9 @@
 import { queryArticles, DEFAULT_INDEX, contentTypeOf } from '../../scripts/articles.js';
 import { buildArticleCard } from '../../scripts/article-card.js';
 import { parseTabRows, buildTabBar } from '../../scripts/article-tabs.js';
-import { categoryTokenOf } from '../../scripts/utils/article-data.js';
+import { filterTokenOf } from '../../scripts/utils/article-data.js';
 import {
-  dataLayerPush, interaction, token, componentOf,
+  dataLayerPush, interaction, token, componentOf, linkCta,
 } from '../../scripts/utils/datalayer.js';
 import {
   cellVal, consumeSettingsRows, readViewAll, onAuthor,
@@ -150,14 +150,17 @@ export default async function decorate(block) {
       // buildTabBar only calls onSelect on a genuine change, never a repeat
       // click of the already-selected tab, so no extra dedup is needed here.
       const tab = tabs[index];
+      const interest = token(filterTokenOf(tab)) || 'all';
       dataLayerPush({
         event: 'ctaClick',
         cta: {
+          key: `${LOCATION}:${interest}:filter`,
           location: LOCATION,
-          interest: token(categoryTokenOf(tab)) || 'all',
+          interest,
           action: 'filter',
           type: 'action',
           text: (tab.label || '').trim().slice(0, 100),
+          position: index + 1,
           referrer: document.referrer || null,
           currentPage: window.location.href,
           nextPage: null,
@@ -177,11 +180,8 @@ export default async function decorate(block) {
     a.className = 'article-listing-viewall';
     a.href = viewAll.href;
     a.textContent = viewAll.text;
-    // interest derived from the destination, e.g. "/newsroom/news" -> "news"
-    if (!a.dataset.cta) {
-      const dest = token(viewAll.href.split('/').filter(Boolean).pop()) || 'not-set';
-      a.dataset.cta = `${LOCATION}:${dest}:view`;
-    }
+    if (!a.dataset.cta) a.dataset.cta = linkCta(a, LOCATION);
+    a.dataset.ctaPosition = '1';
     head.append(a);
   }
 
@@ -218,6 +218,9 @@ export default async function decorate(block) {
       bar.type = 'button';
       bar.className = 'article-listing-bar';
       bar.setAttribute('aria-label', `Show articles, page ${i + 1} of ${count}`);
+      bar.dataset.cta = `article-carousel:page-${i + 1}:view`;
+      bar.dataset.ctaPosition = String(i + 1);
+      bar.dataset.ctaText = bar.getAttribute('aria-label');
       bar.addEventListener('click', () => {
         const max = track.scrollWidth - track.clientWidth;
         track.scrollTo({ left: count > 1 ? (max * i) / (count - 1) : 0, behavior: 'smooth' });
@@ -248,7 +251,7 @@ export default async function decorate(block) {
     });
     if (requestToken !== loadToken) return; // a newer tab switch won
 
-    const filterToken = categoryTokenOf(tab) || 'all';
+    const filterToken = filterTokenOf(tab) || 'all';
     track.replaceChildren(...items.map((item, i) => buildCard(item, i + 1, {
       contentType, filter: filterToken,
     })));

@@ -3,6 +3,7 @@
 import { loadCSS } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { cellVal, consumeSettingsRows, inEditor } from '../../scripts/utils/common.js';
+import { token } from '../../scripts/utils/datalayer.js';
 
 // tabs the Vertical style takes inside a Light section (tabs-vertical-light.js)
 const VERTICAL_LIGHT_MAX = 7;
@@ -30,10 +31,7 @@ async function loadPanelFragment(panel) {
 }
 
 /**
- * FAQ style: when the tabs don't fit their column (any screen), an arrow at each end of the
- * bar moves it sideways by most of its width; each shows only while there is more that way.
- * The bar still scrolls by swipe and trackpad, and the selected tab is kept in full view.
- * The arrows are for pointers only: the keyboard moves through the tabs with the arrow keys.
+ * FAQ and the spec sheet pop-up: arrows at the ends of an overflowing tab bar.
  * @param {HTMLElement} block
  * @param {HTMLElement} list the tab bar
  */
@@ -206,6 +204,11 @@ function wireCombatComfortMotion(block, list, buttons, panels, select) {
     const thumb = document.createElement('div');
     thumb.className = 'tabs-thumb';
     thumb.style.setProperty('--tab-index', i);
+    Object.assign(thumb.dataset, {
+      cta: buttons[i].dataset.cta,
+      ctaPosition: buttons[i].dataset.ctaPosition,
+      ctaText: buttons[i].dataset.ctaText,
+    });
     const picture = panel.querySelector(':scope > .tabs-panel-image picture, :scope > .tabs-panel-image img');
     if (picture) {
       const copy = picture.cloneNode(true);
@@ -380,6 +383,10 @@ export default async function decorate(block) {
     if (imageCell?.querySelector('picture, img')) imageCell.classList.add('tabs-panel-image');
     else if (imageCell && !editing) imageCell.remove();
 
+    if (editing && block.classList.contains('faq') && row.dataset.aueModel === 'tab') {
+      row.dataset.aueModel = 'tab-faq';
+    }
+
     row.className = 'tabs-panel';
     row.id = `tabpanel-${id}`;
     row.setAttribute('role', 'tabpanel');
@@ -391,9 +398,11 @@ export default async function decorate(block) {
     button.className = 'tabs-tab';
     button.id = `tab-${id}`;
     button.textContent = title || `Tab ${i + 1}`;
-    if (!title) button.dataset.untitled = '';
     button.setAttribute('role', 'tab');
     button.setAttribute('aria-controls', row.id);
+    button.dataset.cta = `tabs:${token(button.textContent) || `tab-${i + 1}`}:filter`;
+    button.dataset.ctaPosition = String(i + 1);
+    button.dataset.ctaText = button.textContent;
 
     // position for layouts that interleave tabs and panels (accordion-mobile)
     button.style.setProperty('--tab-index', i);
@@ -477,6 +486,11 @@ export default async function decorate(block) {
   if (!editing && block.classList.contains('specs')
     && (document.body.classList.contains('combat') || lightSheet)) {
     wireCombatSpecsMotion(block, list, buttons, panels);
+  }
+  // the spec sheet pop-up (a Side Panel page): arrows on its tab bar
+  if (block.classList.contains('specs') && block.closest('.section.side-panel')
+    && (document.body.classList.contains('combat') || lightSheet)) {
+    wireTabScroll(block, list);
   }
   if (!editing && block.classList.contains('vertical') && document.body.classList.contains('combat')) {
     wireCombatComfortMotion(block, list, buttons, panels, select);

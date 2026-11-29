@@ -14,6 +14,9 @@ indices:
       robots:
         select: head > meta[name="robots"]
         value: attribute(el, "content")
+      dealercode:
+        select: head > meta[name="dealercode"]
+        value: attribute(el, "content")
   blogs:
     include:
       - '/blogs/**'

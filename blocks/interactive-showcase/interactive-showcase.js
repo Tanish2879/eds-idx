@@ -16,6 +16,7 @@
  */
 
 import { loadCSS } from '../../scripts/aem.js';
+import { token } from '../../scripts/utils/datalayer.js';
 import snapRow from '../../scripts/utils/snap-row.js';
 
 // at most this many + points per item: further bullets are ignored
@@ -898,6 +899,7 @@ export default async function decorate(block) {
     const imagePicture = fieldPicture('media_image')
       || pictures.find((p) => p !== thumbPicture) || thumbPicture?.cloneNode(true);
     const title = clip(titleCell?.textContent || '', MAX_CHARS.itemTitle) || `Showcase item ${i + 1}`;
+    const tabSlug = token(title) || `item-${i + 1}`;
 
     // the item row becomes its panel (keeps the editor's item instrumentation)
     row.className = 'panel';
@@ -922,6 +924,13 @@ export default async function decorate(block) {
         'aria-expanded': 'false',
         'aria-controls': tooltip.id,
       });
+      // prefixed with the item so repeated part names stay distinct;
+      // a point with no title is the plain "Show details" point
+      btn.dataset.cta = spot.title
+        ? `interactive-showcase:${tabSlug}-${token(spot.title) || `point-${n + 1}`}:view`
+        : 'interactive-showcase:show-details:view';
+      btn.dataset.ctaPosition = String(n + 1);
+      btn.dataset.ctaText = clip(spot.title, MAX_CHARS.hotspotTitle) || 'Show details';
       btn.style.setProperty('--interactive-showcase-x', `${spot.x}%`);
       btn.style.setProperty('--interactive-showcase-y', `${spot.y}%`);
       // Cover hook: its + points open the Cover's detail panel instead of this tooltip
@@ -969,6 +978,9 @@ export default async function decorate(block) {
     const tab = el('button', 'thumb', {
       type: 'button', role: 'tab', id: `${id}-tab-${i}`, 'aria-controls': row.id, 'aria-label': title,
     });
+    tab.dataset.cta = `interactive-showcase:${tabSlug}:filter`;
+    tab.dataset.ctaPosition = String(i + 1);
+    tab.dataset.ctaText = title;
     if (thumbPicture) {
       if (editing) {
         // first in the row, as the thumbnail is first in the item's model

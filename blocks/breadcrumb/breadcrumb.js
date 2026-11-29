@@ -1,21 +1,9 @@
 import { inEditor, onAuthor } from '../../scripts/utils/common.js';
-import { token } from '../../scripts/utils/datalayer.js';
+import { linkCta } from '../../scripts/utils/datalayer.js';
 
 const LOCATION = 'breadcrumb';
 
 const pathOf = (url) => new URL(url, window.location.href).pathname.replace(/(\.html|\/)$/, '');
-
-/**
- * cta.interest for a breadcrumb link: the destination's last path segment,
- * never the (authored, translatable) link text. "/" has no segment -> "home".
- * @param {string} href
- * @returns {string}
- */
-function interestFor(href) {
-  const { pathname } = new URL(href, window.location.href);
-  const last = pathname.split('/').filter(Boolean).pop();
-  return token(last) || 'home';
-}
 
 /**
  * @param {Element} container the authored trail, e.g. "Home / Blog / Technology /"
@@ -63,7 +51,7 @@ export default function decorate(block) {
     item.append(...nodes);
     item.querySelectorAll('a[href]').forEach((a) => {
       if (pathOf(a.href) === here) a.setAttribute('aria-current', 'page');
-      if (!a.dataset.cta) a.dataset.cta = `${LOCATION}:${interestFor(a.href)}:view`;
+      if (!a.dataset.cta) a.dataset.cta = linkCta(a, LOCATION);
     });
     list.append(item);
   });

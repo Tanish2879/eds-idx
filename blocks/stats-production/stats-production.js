@@ -1,6 +1,7 @@
 import { createOptimizedPicture } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { fetchPlaceholders } from '../../scripts/utils/common.js';
+import { token } from '../../scripts/utils/datalayer.js';
 
 // background media that is a video rather than an image; only MP4 is played,
 // any other video format is ignored (and not shown)
@@ -32,7 +33,7 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 // UI strings, overridable per locale via placeholders.json keys
 const LABELS = {
   knowMore: { key: 'stats-production-know-more', text: 'Know More' },
-  hide: { key: 'stats-production-hide-details', text: 'Dismiss production details' },
+  hide: { key: 'stats-production-hide-details', text: 'Close the production detail' },
 };
 
 /**
@@ -470,7 +471,16 @@ export default function decorate(block) {
   // Know More only expands (Dismiss is the separate close button), so a plain
   // data-cta is enough — no need to suppress it on the auto-open below, since
   // that calls setExpanded() directly and never dispatches a click here.
-  knowMore.dataset.cta = 'stats-production:production-details:view';
+  // interest = the visible label (the close button's aria-label); re-run when the
+  // placeholders swap the labels
+  const tagToggles = () => {
+    knowMore.dataset.cta = `stats-production:${token(kmLabel.textContent) || 'not-set'}:view`;
+    close.dataset.cta = `stats-production:${token(close.getAttribute('aria-label')) || 'not-set'}:view`;
+    close.dataset.ctaText = close.getAttribute('aria-label');
+  };
+  knowMore.dataset.ctaPosition = '1';
+  close.dataset.ctaPosition = '2';
+  tagToggles();
   children.push(knowMore);
 
   // swap in localised strings once the (optional) placeholders sheet loads;
@@ -478,6 +488,7 @@ export default function decorate(block) {
   fetchPlaceholders().then((ph) => {
     if (ph[LABELS.knowMore.key]) kmLabel.textContent = ph[LABELS.knowMore.key];
     if (ph[LABELS.hide.key]) close.setAttribute('aria-label', ph[LABELS.hide.key]);
+    tagToggles();
   });
 
   const setExpanded = (expanded) => {

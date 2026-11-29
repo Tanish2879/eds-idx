@@ -1,4 +1,5 @@
 import { moveInstrumentation } from '../../scripts/scripts.js';
+import { linkCta, token, tagComponent } from '../../scripts/utils/datalayer.js';
 
 /*
  * Accordion: one Accordion Item per row, [title] [content]. Each item is a <details>, numbered
@@ -81,6 +82,11 @@ function buildItem(row, i) {
   const answer = body || document.createElement('div');
   answer.className = 'accordion-item-body';
 
+  const asked = question.textContent.trim();
+  summary.dataset.cta = `accordion:${token(asked) || `question-${i + 1}`}:view`;
+  summary.dataset.ctaPosition = String(i + 1);
+  summary.dataset.ctaText = asked;
+
   const details = document.createElement('details');
   details.className = 'accordion-item';
   moveInstrumentation(row, details);
@@ -107,6 +113,8 @@ function wireCtaGlitch(block) {
     ?.querySelector(':scope > .default-content-wrapper > p > a:only-child');
   if (!link || link.classList.contains('accordion-cta-glitch')) return;
   link.classList.add('accordion-cta-glitch');
+  if (!link.dataset.cta) link.dataset.cta = linkCta(link, 'accordion');
+  tagComponent(link, 'accordion');
   link.setAttribute('aria-label', link.textContent.trim());
   // every text in the link (also inside a span or strong it may hold) split into letters
   const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
@@ -158,11 +166,69 @@ function wireCtaGlitch(block) {
  * allowed (checked at each click); otherwise, and for anything else that opens an item (find in
  * page, a link), the details open and close at once as everywhere else.
  */
+// how long an item takes to close (Combat motion)
+const CLOSE_MS = 400;
 const COMBAT_EASE = {
   power2In: 'cubic-bezier(0.32, 0, 0.67, 0)',
   power3Out: 'cubic-bezier(0.25, 1, 0.5, 1)',
   power3InOut: 'cubic-bezier(0.76, 0, 0.24, 1)',
 };
+
+/**
+ * While an item opens, keeps it in view: the list it scrolls in (the section's list, when it
+ * scrolls inside a screen-tall section) or, without one, the page follows it as it grows, so
+ * its question and its whole answer show; an answer taller than the room keeps its question
+ * at the top. It eases after the item as it opens, for about as long as the opening lasts
+ * @param {HTMLDetailsElement} details
+ */
+function keepInView(details) {
+  let scroller = null;
+  for (let el = details.parentElement; el && el !== document.body; el = el.parentElement) {
+    const { overflowY } = getComputedStyle(el);
+    if (overflowY === 'auto' || overflowY === 'scroll') {
+      scroller = el;
+      break;
+    }
+  }
+  const smooth = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  // follow it only once another item has closed (both at once shook the list)
+  const closing = [...details.parentElement.children]
+    .some((item) => item !== details && item.classList?.contains('is-closing'));
+  const wait = closing && smooth ? CLOSE_MS + 20 : 0;
+  const until = performance.now() + wait + 900;
+  let cancelled = false;
+  const cancel = () => { cancelled = true; };
+  const stops = [[window, 'wheel'], [window, 'touchstart'], [document, 'snap:start']];
+  stops.forEach(([target, type]) => {
+    target.addEventListener(type, cancel, { once: true, passive: true });
+  });
+  const step = () => {
+    if (cancelled || !details.open || details.classList.contains('is-closing')
+      || performance.now() >= until) {
+      stops.forEach(([target, type]) => target.removeEventListener(type, cancel));
+      return;
+    }
+    const box = details.getBoundingClientRect();
+    let top = 0;
+    let bottom = window.innerHeight;
+    if (scroller) {
+      const room = scroller.getBoundingClientRect();
+      top = Math.max(top, room.top);
+      bottom = Math.min(bottom, room.bottom);
+    }
+    // below the room: up by what is hidden, but never the question above the top
+    let by = box.top < top
+      ? box.top - top
+      : Math.max(0, Math.min(box.bottom - bottom, box.top - top));
+    if (Math.abs(by) > 0.5) {
+      if (smooth) by = Math.sign(by) * Math.max(1, Math.abs(by) * 0.3);
+      if (scroller) scroller.scrollTop += by;
+      else window.scrollBy(0, by);
+    }
+    requestAnimationFrame(step);
+  };
+  setTimeout(() => requestAnimationFrame(step), wait);
+}
 
 /**
  * @param {Element} block
@@ -196,7 +262,7 @@ function wireCombatMotion(block, items) {
     const to = open ? details.offsetHeight : summary.offsetHeight + borders;
     details.classList.add('is-animating');
     const size = details.animate([{ height: `${height}px` }, { height: `${to}px` }], {
-      duration: open ? 550 : 400, easing: COMBAT_EASE.power3InOut,
+      duration: open ? 550 : CLOSE_MS, easing: COMBAT_EASE.power3InOut,
     });
     const anims = [size];
     if (answer) {
@@ -240,10 +306,225 @@ function wireCombatMotion(block, items) {
 }
 
 /**
+ * @param {Element} section
+ */
+function wireFaqRunway(section) {
+  if (section.dataset.faqRunway) return;
+  section.dataset.faqRunway = 'true';
+  section.classList.add('scroll-runway', 'runway-stop');
+  let screen = 0;
+  const screenHeight = () => {
+    if (screen) return screen;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+    document.body.append(probe);
+    screen = probe.offsetHeight || window.innerHeight;
+    probe.remove();
+    return screen;
+  };
+  window.addEventListener('resize', () => { screen = 0; }, { passive: true });
+
+  const tabLists = [...section.querySelectorAll('.tabs.faq > .tabs-list')];
+  const recheckTabArrows = () => tabLists.forEach((list) => list.dispatchEvent(new Event('scroll')));
+  const tabSizes = new ResizeObserver(recheckTabArrows);
+  tabLists.forEach((list) => list.querySelectorAll('.tabs-tab').forEach((tab) => tabSizes.observe(tab)));
+  document.addEventListener('snap:start', ({ detail: { to } }) => {
+    if (to === section) recheckTabArrows();
+  });
+
+  const arrowTargets = new Map();
+  section.addEventListener('click', (e) => {
+    const arrow = e.target.closest?.('.tabs.faq > .tabs-scroll');
+    const list = arrow?.parentElement.querySelector(':scope > .tabs-list');
+    if (!list) return;
+    e.stopPropagation();
+    const room = Math.max(0, list.scrollWidth - list.clientWidth);
+    const step = (arrow.classList.contains('tabs-scroll-next') ? 1 : -1) * list.clientWidth * 0.8;
+    const pending = arrowTargets.get(list);
+    clearTimeout(pending?.timer);
+    const left = Math.min(room, Math.max(0, (pending?.left ?? list.scrollLeft) + step));
+    const timer = setTimeout(() => arrowTargets.delete(list), 600);
+    arrowTargets.set(list, { left, timer });
+    const smooth = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    list.scrollTo({ left, behavior: smooth });
+  }, true);
+
+  const QUIET_MS = 200;
+  const NOTCH_GAP_MS = 100;
+  const NOTCH_MIN = 50;
+  // swiping again and again leaves no pause on a trackpad: the hold ends by itself
+  const HOLD_MAX_MS = 800;
+  let arrivedAt = 0;
+  let lastWheelAt = -Infinity;
+  let arriving = false;
+  let holdWheel = false;
+  let touching = false;
+  let holdTouch = false;
+  const EDGE_HOLD_MS = 400;
+  let snapping = false;
+  let lastMag = 0;
+  let steady = 0;
+  let edgeSince = 0;
+  let edgeWay = 0;
+  const swallow = (e) => {
+    if (e.cancelable) e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  window.addEventListener('wheel', (e) => {
+    const now = e.timeStamp || performance.now();
+    const gap = now - lastWheelAt;
+    // a pause, or a separate mouse wheel notch (momentum events come much closer together)
+    const fresh = gap > QUIET_MS || (gap > NOTCH_GAP_MS && Math.abs(e.deltaY) >= NOTCH_MIN)
+      || now - arrivedAt > HOLD_MAX_MS;
+    lastWheelAt = now;
+    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    const mag = Math.abs(delta);
+    steady = !fresh && mag >= lastMag ? steady + 1 : 0;
+    const deliberate = fresh || (mag >= 50 && mag >= lastMag) || (steady >= 4 && mag >= 6)
+      || mag > lastMag * 1.5 + 2;
+    lastMag = mag;
+    if (arriving) return;
+    if (holdWheel) {
+      if (!deliberate) {
+        swallow(e);
+        return;
+      }
+      holdWheel = false;
+    }
+    // at the FAQ's top or bottom edge, deliberate scrolling on out waits a moment, then goes
+    const top = section.offsetTop;
+    const end = Math.max(top, top + section.offsetHeight - screenHeight());
+    const y = window.scrollY;
+    const way = Math.sign(delta);
+    const atEdge = (way > 0 && Math.abs(y - end) <= 1) || (way < 0 && Math.abs(y - top) <= 1);
+    if (!atEdge || !deliberate || snapping || fresh) {
+      edgeSince = 0;
+      return;
+    }
+    if (!edgeSince || edgeWay !== way) {
+      edgeSince = now;
+      edgeWay = way;
+    }
+    if (now - edgeSince < EDGE_HOLD_MS) swallow(e);
+  }, { capture: true, passive: false });
+  window.addEventListener('touchstart', () => { touching = true; }, { capture: true, passive: true });
+  ['touchend', 'touchcancel'].forEach((type) => window.addEventListener(type, (e) => {
+    if (e.touches.length) return;
+    touching = false;
+    holdTouch = false;
+  }, { capture: true, passive: true }));
+  window.addEventListener('touchmove', (e) => {
+    if (holdTouch && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+  document.addEventListener('snap:start', ({ detail: { to } }) => {
+    snapping = true;
+    if (to !== section) return;
+    arriving = true;
+    holdWheel = true;
+    holdTouch = touching;
+  });
+  document.addEventListener('snap:end', () => {
+    snapping = false;
+    arriving = false;
+    arrivedAt = performance.now();
+  });
+
+  // while items close the section keeps its height, then the page glides to the new end once
+  const SETTLE_MS = 120;
+  const GLIDE_MS = 350;
+  let lastHeight = 0;
+  let settle = 0;
+  let glide = 0;
+  let holding = false;
+  const release = () => {
+    holding = false;
+    section.style.minHeight = '';
+  };
+  // the section's height without the hold
+  const naturalHeight = () => {
+    const held = section.style.minHeight;
+    section.style.minHeight = '';
+    const height = section.offsetHeight;
+    section.style.minHeight = held;
+    return height;
+  };
+  const glideTo = (y, done) => {
+    cancelAnimationFrame(glide);
+    const start = window.scrollY;
+    const by = y - start;
+    const begun = performance.now();
+    const step = (now) => {
+      if (snapping) {
+        glide = 0;
+        done();
+        return;
+      }
+      // never below 0 (a frame can predate the start)
+      const t = Math.min(1, Math.max(0, (now - begun) / GLIDE_MS));
+      window.scrollTo({ top: start + by * (1 - (1 - t) ** 3), behavior: 'instant' });
+      if (t < 1) {
+        glide = requestAnimationFrame(step);
+      } else {
+        glide = 0;
+        done();
+      }
+    };
+    glide = requestAnimationFrame(step);
+  };
+  const settleDown = () => {
+    const top = section.offsetTop;
+    const end = Math.max(top, top + naturalHeight() - screenHeight());
+    if (snapping || window.scrollY <= end + 0.5) {
+      release();
+      return;
+    }
+    glideTo(end, release);
+  };
+  const fit = new ResizeObserver(() => {
+    if (!document.documentElement.classList.contains('snap-active') || glide) return;
+    const top = section.offsetTop;
+    const shown = section.offsetHeight;
+    const height = naturalHeight();
+    const before = lastHeight;
+    const shrank = height < before - 0.5;
+    lastHeight = height;
+    if (holding) {
+      // still closing
+      clearTimeout(settle);
+      settle = setTimeout(settleDown, SETTLE_MS);
+      return;
+    }
+    const end = Math.max(top, top + height - screenHeight());
+    const y = window.scrollY;
+    if (snapping || !shrank || y <= end || y >= top + shown) return;
+    // hold the height it had before the close
+    holding = true;
+    section.style.minHeight = `${Math.max(shown, before)}px`;
+    clearTimeout(settle);
+    settle = setTimeout(settleDown, SETTLE_MS);
+  });
+  [section, ...section.children].forEach((el) => fit.observe(el));
+
+  document.addEventListener('snap:start', ({ detail: { from, to } }) => {
+    const above = section.previousElementSibling;
+    if (from !== section || to !== above || !above.classList.contains('scroll-runway')) return;
+    queueMicrotask(() => {
+      const tween = window.gsap?.getTweensOf(window).at(-1);
+      const target = tween?.vars.scrollTo;
+      if (!target || Math.abs(target.y - above.offsetTop) > 1) return;
+      tween.vars.scrollTo = { ...target, y: above.offsetTop + above.offsetHeight - screenHeight() };
+      tween.invalidate();
+    });
+  });
+}
+
+/**
  * @param {Element} block
  */
 export default function decorate(block) {
   const editing = Boolean(block.closest('[data-aue-resource]'));
+  const faqSection = block.closest('main > .section:is(.faq-columns, .faq-center)');
+  if (faqSection && !editing) wireFaqRunway(faqSection);
   const items = [...block.children].map(buildItem);
 
   // texts over their limit (MAX_CHARS): shortened, and listed for the author in the editor
@@ -264,6 +545,8 @@ export default function decorate(block) {
       items.forEach((other) => {
         if (other !== details && !other.classList.contains('is-closing')) other.open = false;
       });
+      // the opened question and its answer come into view (not in the editor)
+      if (!editing) keepInView(details);
     }
   }));
   const prototypeMotion = document.body.classList.contains('combat') || block.closest('.section.light');

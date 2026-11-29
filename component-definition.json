@@ -271,6 +271,24 @@
           }
         },
         {
+          "title": "Dealer Locator",
+          "id": "dealer-locator",
+          "plugins": {
+            "xwalk": {
+              "page": {
+                "resourceType": "core/franklin/components/block/v1/block",
+                "template": {
+                  "name": "Dealer Locator",
+                  "model": "dealer-locator",
+                  "finderHeading": "<p>The JSW Motors network</p><h2>Find your place.</h2><p>Choose a state, city, and pincode to explore the JSW Motors network near you.</p>",
+                  "resultsHeading": "<p>JSW Motors network</p><h2>Closer to what's next.</h2><p>Reference listings</p>",
+                  "pageSize": 6
+                }
+              }
+            }
+          }
+        },
+        {
           "title": "Embed",
           "id": "embed",
           "plugins": {
@@ -465,6 +483,70 @@
                 "template": {
                   "name": "Related Blogs",
                   "model": "related-blogs"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "Reserve Flow",
+          "id": "reserve-flow",
+          "plugins": {
+            "xwalk": {
+              "page": {
+                "resourceType": "core/franklin/components/block/v1/block",
+                "template": {
+                  "name": "Reserve Flow",
+                  "model": "reserve-flow",
+                  "filter": "reserve-flow"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "Reserve Content",
+          "id": "reserve-flow-content",
+          "plugins": {
+            "xwalk": {
+              "page": {
+                "resourceType": "core/franklin/components/block/v1/block/item",
+                "template": {
+                  "name": "Reserve Content",
+                  "model": "reserve-flow-content"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "Reserve Option",
+          "id": "reserve-flow-option",
+          "plugins": {
+            "xwalk": {
+              "page": {
+                "resourceType": "core/franklin/components/block/v1/block/item",
+                "template": {
+                  "name": "Reserve Option",
+                  "model": "reserve-flow-option"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "Reserve Status",
+          "id": "reserve-status",
+          "plugins": {
+            "xwalk": {
+              "page": {
+                "resourceType": "core/franklin/components/block/v1/block",
+                "template": {
+                  "name": "Reserve Status",
+                  "model": "reserve-status",
+                  "priceLabel": "Reservation amount",
+                  "price": "₹10,000",
+                  "priceMobile": "Total payable today"
                 }
               }
             }

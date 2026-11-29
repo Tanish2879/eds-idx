@@ -2,6 +2,7 @@ import { buildBlock, decorateBlock, loadBlock } from '../../scripts/aem.js';
 
 // html class read by section-snap.js (navOpen) and styles.css to hold the page still
 const OPEN_CLASS = 'is-modal-open';
+const QUIET_FOCUS = 'is-quiet-focus';
 
 let idCounter = 0;
 
@@ -14,6 +15,7 @@ let idCounter = 0;
 export async function createModal(contentNodes) {
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-modal', 'true');
+  dialog.tabIndex = -1; // can take the focus when it opens, but is not a tab stop
 
   const content = document.createElement('div');
   content.className = 'modal-content';
@@ -80,12 +82,22 @@ export async function createModal(contentNodes) {
   block.parentElement?.classList.remove('modal-wrapper');
 
   let opener = null;
+  let byPointer = false;
+  dialog.addEventListener('pointerdown', () => { byPointer = true; });
+  dialog.addEventListener('keydown', () => { byPointer = false; });
 
   // Escape fires `cancel` then `close`; the close button and backdrop fire `close`
   dialog.addEventListener('close', () => {
     document.documentElement.classList.remove(OPEN_CLASS);
     block.remove();
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    if (!opener?.isConnected) return;
+    if (byPointer) {
+      opener.classList.add(QUIET_FOCUS);
+      const end = () => opener.classList.remove(QUIET_FOCUS);
+      opener.addEventListener('blur', end, { once: true });
+      opener.addEventListener('keydown', end, { once: true });
+    }
+    opener.focus({ preventScroll: true, focusVisible: !byPointer });
   });
 
   const showModal = (trigger) => {
@@ -94,6 +106,9 @@ export async function createModal(contentNodes) {
     document.documentElement.classList.add(OPEN_CLASS);
     // native modal: focus moves inside, the rest of the page is inert, Escape closes
     dialog.showModal();
+    // the dialog itself takes the focus, not the first control (the close button): iOS drew
+    // its focus ring on the (X) at open. Tab then reaches the close button first
+    dialog.focus({ preventScroll: true });
     content.scrollTop = 0;
   };
 

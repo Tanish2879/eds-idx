@@ -133,5 +133,15 @@ export function categoryOf(item) {
 export function categoryTokenOf(item) {
   const [first] = normalizeTags(item.tags);
   if (!first) return '';
-  return first.includes(':') ? first.split(':').pop().trim() : first;
+  const leaf = first.includes(':') ? first.split(':').pop().trim() : first;
+  // multi-level categories join with a hyphen: "news/press-release" -> "news-press-release"
+  return leaf.replace(/\s*\/\s*/g, '-');
+}
+
+/** Last level of an item's first category ("news/press-release" -> "press-release"). */
+export function filterTokenOf(item) {
+  const [first] = normalizeTags(item.tags);
+  if (!first) return '';
+  const leaf = first.includes(':') ? first.split(':').pop().trim() : first;
+  return leaf.split('/').pop().trim();
 }

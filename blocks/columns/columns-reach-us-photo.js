@@ -34,6 +34,8 @@ import { inEditor } from '../../scripts/utils/common.js';
 const ARRIVAL = 'reach-us-photo-arrival'; // state 0, on the section
 const INSTANT = 'reach-us-photo-instant'; // a state change without its transitions
 const SCROLLS = 'reach-us-photo-scrolls'; // its content is taller than the fold
+const AFTER_HEADING = 'reach-us-photo-after-heading';
+const LATER_LINE = 'reach-us-photo-later-line';
 // how long a step holds further gestures (the prototype's page glide is 0.9s; back is 1.8x)
 const BUSY_IN_MS = 900;
 const BUSY_OUT_MS = 500;
@@ -219,10 +221,19 @@ function wireArrival(block, cell, video) {
   })).catch(() => {});
 }
 
+function markLines(block) {
+  block.querySelectorAll(':scope > div > div p').forEach((p) => {
+    p.classList.toggle(AFTER_HEADING, !!p.previousElementSibling?.matches('h1, h2, h3, h4, h5, h6'));
+    const siblings = [...p.parentElement.children];
+    p.classList.toggle(LATER_LINE, siblings.slice(0, siblings.indexOf(p)).some((el) => el.matches('p')));
+  });
+}
+
 /**
  * @param {Element} block the .columns.reach-us.photo block
  */
 export default function decorate(block) {
+  markLines(block);
   const cell = findBackdropCell(block);
   if (!cell || cell.classList.contains('reach-us-backdrop')) return;
   cell.classList.add('reach-us-backdrop');

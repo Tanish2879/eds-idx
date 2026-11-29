@@ -18,18 +18,26 @@ function environment() {
   return getMetadata('environment') || 'dev';
 }
 
-// Used when the path has no segment of its own to supply these.
+// Used when the path is too shallow to supply a section.
 const DEFAULT_SITE_SECTION = 'brand';
-const DEFAULT_SUBSECTION = 'coming-soon';
+const DEFAULT_SUBSECTION = 'landing';
+// Pages that don't fit the path rules: key = last path segment, value = the values
+// to override (the rest come from the path). Authored pagetype still wins over `type`.
+const PAGE_OVERRIDES = {
+  'thank-you': {
+    siteSection: 'brand', subSection: 'registration', page: 'thank-you', type: 'thank-you',
+  },
+};
 
-// Anchored from the end, so leading wrapper segments are naturally ignored:
-// last = page, before that = subsection, before that = site section. Root (no
-// segments) is the Phase 1 "coming soon" teaser and always uses the defaults.
-// A single-segment path (e.g. /newsroom) is a section's own landing page, not
-// a path deep enough to carry its own subSection — that section has no
-// further path to supply one, so it falls back to the page's own authored
-// type (e.g. "landing") instead of the teaser defaults.
-// @param {string} pageType - getMetadata('pagetype'), already resolved by the caller
+// The override for the current page, if any (matched on the last path segment).
+function pageOverride() {
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  return PAGE_OVERRIDES[segments[segments.length - 1]] || {};
+}
+
+// Anchored from the end: last = page slug, then subsection, then site section.
+// Root is jsw:home:landing:home; a single-segment path (/newsroom) is its own landing
+// page, with the authored page type as subSection. Exceptions: PAGE_OVERRIDES.
 function pageFromPath(pageType) {
   const segments = window.location.pathname.split('/').filter(Boolean);
   const { length } = segments;
@@ -40,16 +48,21 @@ function pageFromPath(pageType) {
   if (length === 0) {
     page = 'home';
     subSection = DEFAULT_SUBSECTION;
-    siteSection = DEFAULT_SITE_SECTION;
+    siteSection = 'home';
   } else if (length === 1) {
-    page = 'home';
-    subSection = pageType || DEFAULT_SUBSECTION;
+    [page] = segments;
     [siteSection] = segments;
+    subSection = (pageType && !['not-set', 'home'].includes(pageType)) ? pageType : DEFAULT_SUBSECTION;
   } else {
     page = segments[length - 1];
     subSection = segments[length - 2];
     siteSection = length >= 3 ? segments[length - 3] : DEFAULT_SITE_SECTION;
   }
+
+  const override = pageOverride();
+  page = override.page || page;
+  subSection = override.subSection || subSection;
+  siteSection = override.siteSection || siteSection;
 
   const parts = [siteSection, subSection, page].filter(Boolean);
   return {
@@ -59,8 +72,24 @@ function pageFromPath(pageType) {
   };
 }
 
-// Furthest journey milestone, read from the register-form's data-screen.
+// Page type: authored pagetype metadata, else inferred so it is never not-set
+// on the pages that matter (the paid-media homepage rule depends on "home").
+function pageTypeOf() {
+  const authored = getMetadata('pagetype');
+  if (authored) return authored;
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  if (pageOverride().type) return pageOverride().type;
+  if (segments.length === 0) return 'home';
+  if (document.querySelector('.article-info')) return 'article';
+  if (segments.length === 1) return 'landing';
+  return 'not-set';
+}
+
+// Journey milestone: authored "milestone" metadata, else the register-form's
+// data-screen, else awareness.
 export function milestone() {
+  const authored = token(getMetadata('milestone'));
+  if (authored) return authored;
   const block = document.querySelector('.register-form[data-screen]');
   return (block && SCREEN_TO_MILESTONE[block.dataset.screen]) || 'awareness';
 }
@@ -139,15 +168,15 @@ function articleContent() {
 export function pushPageView() {
   resetInteractions();
 
-  // pageName is always built from the path, no authoring needed. template/type
-  // are "not-set" until authored.
-  const pageType = getMetadata('pagetype') || 'not-set';
+  // pageName is always built from the path, no authoring needed. template
+  // defaults to the page type (same value, per the analytics spec).
+  const pageType = pageTypeOf();
   const fromPath = pageFromPath(pageType);
   const page = {
     pageName: fromPath.pageName,
     siteSection: fromPath.siteSection || 'not-set',
     subSection: fromPath.subSection || 'not-set',
-    template: getMetadata('template') || 'not-set',
+    template: getMetadata('template') || pageType,
     type: pageType,
     language: 'en-in',
     environment: environment(),

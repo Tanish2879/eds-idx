@@ -1,5 +1,6 @@
 import { createOptimizedPicture } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
+import { token } from '../../scripts/utils/datalayer.js';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 // event dates are authored in IST; "past" is decided against today's IST date
@@ -30,6 +31,8 @@ const ENTER_ON_LOAD = 700;
 // the heading waits until the section snap is 3/4 of the way in, then drops
 // into its mask over the rest of the snap
 const TITLE_FROM = 0.75;
+const FIT_GAP = 16;
+const FIT_MIN = 0.6;
 const DEFAULT_TITLE = 'Upcoming events';
 
 const isoInAuthorTz = (date) => new Intl.DateTimeFormat('en-CA', {
@@ -156,6 +159,9 @@ function reveal(block, immediate) {
     return;
   }
   const section = block.closest('.section') || block;
+  const root = document.documentElement;
+  const free = () => section.classList.contains('no-snap')
+    || (root.classList.contains('snap-settled') && !root.classList.contains('snap-active'));
   // how far the section has scrolled into view: 0 = its top at the bottom of
   // the screen, 1 = its top at the top of the screen (snap landed)
   const progress = () => {
@@ -165,13 +171,32 @@ function reveal(block, immediate) {
   // the entrance plays over the last part of the scroll-in until the section
   // lands: the cards from when they come into view, the heading from 3/4 in
   const phase = (p, from) => easeOut(Math.max(0, (p - from) / (1 - from)));
-  const fromScroll = () => {
-    const p = progress();
-    set(phase(p, ENTER_FROM), phase(p, TITLE_FROM));
-  };
 
   let raf = 0;
   let tweening = false;
+  let played = false;
+  const play = () => {
+    played = true;
+    tweening = true;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const x = Math.min(1, (now - t0) / ENTER_ON_LOAD);
+      set(easeOut(x), free() ? 1 : easeOut(x));
+      if (x < 1) requestAnimationFrame(tick);
+      else tweening = false;
+    };
+    requestAnimationFrame(tick);
+  };
+  const fromScroll = () => {
+    const p = progress();
+    if (!free()) {
+      set(phase(p, ENTER_FROM), phase(p, TITLE_FROM));
+      return;
+    }
+    if (played) return;
+    if (p >= ENTER_FROM) play();
+    else set(0, 1);
+  };
   const update = () => {
     raf = 0;
     if (!tweening) fromScroll();
@@ -184,15 +209,7 @@ function reveal(block, immediate) {
     // already on screen when it first shows (no scroll to drive it): play the
     // same entrance once over a fixed time
     if (progress() >= 1) {
-      tweening = true;
-      const t0 = performance.now();
-      const tick = (now) => {
-        const x = Math.min(1, (now - t0) / ENTER_ON_LOAD);
-        set(easeOut(x));
-        if (x < 1) requestAnimationFrame(tick);
-        else tweening = false;
-      };
-      requestAnimationFrame(tick);
+      play();
     } else {
       fromScroll();
     }
@@ -213,6 +230,35 @@ function reveal(block, immediate) {
     start();
   });
   ro.observe(section);
+}
+
+function fitToScreen(block) {
+  let frame = 0;
+  const measure = () => {
+    frame = 0;
+    const last = block.lastElementChild;
+    if (!last || !block.clientHeight) return;
+    const fits = (fit) => {
+      block.style.setProperty('--ev-fit', fit.toFixed(4));
+      return last.offsetTop + last.offsetHeight <= block.clientHeight - FIT_GAP + 0.5;
+    };
+    if (fits(1)) {
+      block.style.removeProperty('--ev-fit');
+      return;
+    }
+    let lo = FIT_MIN;
+    let hi = 1;
+    for (let i = 0; i < 7; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    block.style.setProperty('--ev-fit', lo.toFixed(4));
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+  const resized = new ResizeObserver(schedule);
+  resized.observe(block);
+  if (block.firstElementChild) resized.observe(block.firstElementChild);
 }
 
 /**
@@ -291,6 +337,10 @@ export default function decorate(block) {
     events.forEach((event, i) => {
       const card = buildCard(event, first && slots.length === 0 && i === start);
       card.dataset.event = i;
+      // one identity per event, shared by the looped copies
+      card.dataset.cta = `events:${token(event.city) || 'not-set'}:view`;
+      card.dataset.ctaPosition = String(i + 1);
+      card.dataset.ctaText = card.firstElementChild.textContent.replace(/\s+/g, ' ').trim();
       // past events are grayscale, today's and upcoming ones in colour
       if (event.date && event.date.iso < today) card.classList.add('is-past');
       // keep Universal Editor selection on the first copy of each item
@@ -313,6 +363,7 @@ export default function decorate(block) {
   stage.append(track, status);
   block.replaceChildren(title, stage);
   reveal(block, noMotion);
+  fitToScreen(block);
 
   let active = start;
   const count = slots.length;
@@ -375,6 +426,9 @@ export default function decorate(block) {
       button.type = 'button';
       button.className = `events-${name}`;
       button.setAttribute('aria-label', label);
+      button.dataset.cta = `events:event-${name}:view`;
+      button.dataset.ctaPosition = String(events.length + (by > 0 ? 2 : 1));
+      button.dataset.ctaText = label;
       button.innerHTML = `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       button.addEventListener('click', () => {
         block.style.removeProperty('--ev-duration'); // default timing, like the arrow keys
@@ -382,6 +436,7 @@ export default function decorate(block) {
       });
       nav.append(button);
     });
+  nav.dataset.floaterAvoid = '';
   block.append(nav);
 
   const step = () => slots[active].offsetWidth + parseFloat(getComputedStyle(track).columnGap);

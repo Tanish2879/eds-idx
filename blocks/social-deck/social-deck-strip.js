@@ -49,6 +49,13 @@ export default function decorateStrip(block, {
   const cards = [...ring.children];
   const prev = navButton('prev', 'Previous posts');
   const next = navButton('next', 'Next posts');
+  const icons = block.closest('.section')
+    ?.querySelectorAll('.default-content-wrapper > ul a[href]').length || 0;
+  [[prev, 'posts-prev', 'Previous posts'], [next, 'posts-next', 'Next posts']].forEach(([btn, key, text], i) => {
+    btn.dataset.cta = `social-deck:${key}:view`;
+    btn.dataset.ctaPosition = String(icons + i + 1);
+    btn.dataset.ctaText = text;
+  });
   const nav = document.createElement('div');
   nav.className = 'social-deck-strip-nav';
   nav.append(prev, next);

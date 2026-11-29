@@ -180,6 +180,9 @@
       "events",
       "embed",
       "video",
+      "dealer-locator",
+      "reserve-flow",
+      "reserve-status",
       "interactive-showcase",
       "tabs",
       "accordion",
@@ -390,6 +393,13 @@
   {
     "id": "interactive-showcase-full",
     "components": []
+  },
+  {
+    "id": "reserve-flow",
+    "components": [
+      "reserve-flow-content",
+      "reserve-flow-option"
+    ]
   },
   {
     "id": "social-deck",

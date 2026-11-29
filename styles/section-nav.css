@@ -21,6 +21,14 @@
   height: var(--section-nav-height);
   margin-top: calc(var(--section-nav-height) / -2);
   font-family: var(--font-family-base);
+  transition: opacity 0.25s, visibility 0s;
+}
+
+.section-nav.is-covered {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s, visibility 0s 0.25s;
 }
 
 .section-nav .section-nav-toggle {

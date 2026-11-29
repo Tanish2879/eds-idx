@@ -1,12 +1,16 @@
 import { createOptimizedPicture, loadCSS } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { token } from '../../scripts/utils/datalayer.js';
+import decorateSocialIcons from './social-deck-icons.js';
 
 // per-slot tilt in degrees, per breakpoint
 // desktop 18.85° matches the Figma arc (≈18.85° between cards)
 const TILT = { desktop: 18.85, mobile: 7 };
 // authored card count bounds: extras past MAX_AUTHORED are not displayed; a
 // count outside [MIN_AUTHORED, MAX_AUTHORED] is warned about for the author
+const PLATFORM_NAMES = {
+  facebook: 'Facebook', instagram: 'Instagram', x: 'X', linkedin: 'LinkedIn', youtube: 'YouTube',
+};
 const MIN_AUTHORED = 6;
 const MAX_AUTHORED = 12;
 const AUTOPLAY_DEFAULT = 5; // seconds
@@ -97,10 +101,33 @@ export default async function decorate(block) {
   // Stable anchor id for in-page links (e.g. #social); only set once per page.
   if (!document.getElementById('social')) block.id = 'social';
 
-  // the section's social icon links open in a new tab
-  block.closest('.section')?.querySelectorAll('.default-content-wrapper > ul a[href]').forEach((a) => {
+  // the heading sits outside the block, so component.title is passed explicitly
+  const headingTitle = token(block.closest('.section')
+    ?.querySelector(':scope > .default-content-wrapper h1, :scope > .default-content-wrapper h2, :scope > .default-content-wrapper h3')
+    ?.textContent) || '';
+  if (headingTitle && !block.dataset.componentTitle) block.dataset.componentTitle = headingTitle;
+
+  // the section's social icons become one row of tiles; their links open in a new tab
+  // icons sit outside the block: the component is attached to each link
+  const head = block.closest('.section')?.querySelector(':scope > .default-content-wrapper');
+  decorateSocialIcons(head, moveInstrumentation)?.querySelectorAll('a[href]').forEach((a, i) => {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
+    if (a.dataset.cta || /cta[:=]/.test(`${a.getAttribute('title')} ${a.getAttribute('href')}`)) return;
+    const icon = a.querySelector('[data-icon-name]')?.dataset.iconName
+      || [...a.querySelector('.icon')?.classList || []].find((c) => c.startsWith('icon-'))?.slice(5)
+      || a.textContent;
+    const platform = token(icon) || 'not-set';
+    a.dataset.cta = `social-deck:${platform}:follow`;
+    a.dataset.ctaPosition = String(i + 1);
+    a.dataset.ctaText = a.getAttribute('aria-label') || a.textContent.trim()
+      || PLATFORM_NAMES[platform] || platform;
+    if (!a.hasAttribute('aria-label') && !a.textContent.trim()) {
+      a.setAttribute('aria-label', a.dataset.ctaText);
+    }
+    a.dataset.componentName = 'social-deck';
+    a.dataset.componentType = 'media';
+    if (headingTitle) a.dataset.componentTitle = headingTitle;
   });
 
   // the Auto-scroll option serializes as a leading single-column config row on

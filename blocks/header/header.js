@@ -1,6 +1,6 @@
 import { getMetadata } from '../../scripts/aem.js';
-import { loadFragment } from '../fragment/fragment.js';
-import { token } from '../../scripts/utils/datalayer.js';
+import { linkCta } from '../../scripts/utils/datalayer.js';
+import { findFragment } from '../../scripts/utils/hierarchy.js';
 
 // media query match that indicates mobile/tablet width
 const isDesktop = window.matchMedia('(min-width: 900px)');
@@ -139,11 +139,10 @@ export default async function decorate(block) {
   if (hideHeader === 'true' || hideHeader === 'yes'
     || getMetadata('header').trim().toLowerCase() === 'hide') return;
 
-  // load nav as fragment
-  const navMeta = getMetadata('nav');
-  const navPath = navMeta ? new URL(navMeta, window.location).pathname : '/nav';
-  const fragment = await loadFragment(navPath);
-  if (!fragment) return;
+  // the most specific nav in the page's hierarchy (scripts/utils/hierarchy.js)
+  const found = await findFragment('nav');
+  if (!found) return;
+  const { main: fragment, path: navPath } = found;
 
   // Data-layer component type. The header lives outside <main>, so the
   // central decorateDataLayerHooks() cannot tag it — set it on the block here.
@@ -184,12 +183,11 @@ export default async function decorate(block) {
     brandLink.className = '';
     brandLink.closest('.button-container').className = '';
   }
-  // the logo is authored as a plain image; link it to the home page (the
-  // folder the nav lives in) unless the author has already linked it
+  // an unlinked logo goes to the page the nav belongs to (/a/b/nav → /a/b)
   const logoPicture = navBrand?.querySelector('picture');
   if (logoPicture && !logoPicture.closest('a')) {
     const homeLink = document.createElement('a');
-    homeLink.href = navPath.replace(/[^/]*$/, '');
+    homeLink.href = navPath.replace(/\/[^/]*$/, '') || '/';
     logoPicture.replaceWith(homeLink);
     homeLink.append(logoPicture);
   }
@@ -198,7 +196,7 @@ export default async function decorate(block) {
   const logoLink = navBrand?.querySelector('a');
   logoLink?.classList.add('logo');
   logoLink?.setAttribute('aria-label', 'Home');
-  if (logoLink && !logoLink.dataset.cta) logoLink.dataset.cta = 'teaser-nav:home:view';
+  if (logoLink && !logoLink.dataset.cta) logoLink.dataset.cta = 'header:home:view';
   const logoImg = navBrand?.querySelector('img');
   if (logoImg) {
     logoImg.classList.add('logo-img');
@@ -214,7 +212,7 @@ export default async function decorate(block) {
   const ctaLink = navTools?.querySelector('a:last-of-type');
   if (ctaLink) {
     ctaLink.classList.add('cta');
-    if (!ctaLink.dataset.cta) ctaLink.dataset.cta = 'teaser-nav:brand-launch:notify-me';
+    if (!ctaLink.dataset.cta) ctaLink.dataset.cta = linkCta(ctaLink, 'header');
   }
 
   const navSections = nav.querySelector('.sections');
@@ -225,7 +223,7 @@ export default async function decorate(block) {
       a.classList.add('link');
       // interest comes from the link's own text, so a renamed or newly added
       // nav item gets tracked automatically with no code change here
-      if (!a.dataset.cta) a.dataset.cta = `teaser-nav:${token(a.textContent) || 'not-set'}:view`;
+      if (!a.dataset.cta) a.dataset.cta = linkCta(a, 'header');
     });
     navSections.querySelectorAll(':scope .default-content-wrapper > ul > li').forEach((navSection) => {
       navSection.classList.add('item');
@@ -252,8 +250,14 @@ export default async function decorate(block) {
       <span class="hamburger-icon"></span>
     </button>`;
   hamburger.addEventListener('click', () => toggleMenu(nav, navSections));
+  const menuButton = hamburger.querySelector('.hamburger-button');
+  menuButton.dataset.cta = 'header:menu:view';
+  menuButton.dataset.ctaText = 'Menu';
   // append after the pill so the mobile row reads: [ pill ] [ hamburger tile ]
   nav.append(hamburger);
+  [logoLink, ...(navSections?.querySelectorAll('a') || []), ctaLink, menuButton]
+    .filter(Boolean)
+    .forEach((el, index) => { el.dataset.ctaPosition = String(index + 1); });
   nav.setAttribute('aria-expanded', 'false');
   // prevent mobile nav behavior on window resize
   toggleMenu(nav, navSections, isDesktop.matches);

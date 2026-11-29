@@ -106,6 +106,9 @@ export function buildArticleCard(item, {
     tagArticleLink(a, item, {
       location, contentType, position, filter,
     });
+    // the whole card is the link: cta.text is the article title, not the
+    // card's text run together (category, title, date)
+    if (item.title) a.dataset.ctaText = item.title;
   }
 
   if (item.image) {

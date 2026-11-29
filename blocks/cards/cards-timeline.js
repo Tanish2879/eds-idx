@@ -320,6 +320,16 @@ export default function decorateTimeline(block, ul, decorateCarousel) {
     return item;
   });
 
+  // cta.text is the chapter title, not "Into Steel01"
+  items.forEach((item, i) => {
+    item.dataset.cta = `about-timeline:chapter-${number(i)}:view`;
+    item.dataset.ctaPosition = String(i + 1);
+    item.dataset.ctaText = chapters[i].chapter;
+  });
+  pill.dataset.cta = 'about-timeline:chapter-detail:view';
+  grid.dataset.cta = 'about-timeline:all-chapters:view';
+  grid.dataset.ctaText = 'All chapters';
+
   // the menu fades in and out (cards-timeline.css), so it stays in the page and
   // is hidden by the block's state class rather than the hidden attribute
   const isOpen = () => block.classList.contains('is-menu-open');

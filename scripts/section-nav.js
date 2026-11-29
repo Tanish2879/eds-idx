@@ -92,13 +92,28 @@ export default async function initSectionNav(main) {
     if (open) closeTimer = setTimeout(() => setOpen(false), CLOSE_DELAY);
   };
 
+  const root = document.documentElement;
+  const isCovered = () => root.matches('.is-nav-open, .is-modal-open')
+    || !!document.querySelector('dialog:modal');
+  const syncCovered = () => {
+    const covered = isCovered();
+    if (covered) setOpen(false);
+    nav.inert = covered;
+    nav.classList.toggle('is-covered', covered);
+  };
+  new MutationObserver(syncCovered).observe(root, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(syncCovered).observe(document.body, {
+    subtree: true, attributes: true, attributeFilter: ['open'],
+  });
+  syncCovered();
+
   // keyboard focus in the list keeps it open; focus left on a clicked link does not
   const keyboardFocus = () => nav.contains(document.activeElement)
     && document.activeElement.matches(':focus-visible');
 
   // pointing at the right edge opens the list; it stays open while the pointer is on its labels
   document.addEventListener('mousemove', (e) => {
-    if (TAP.matches) return;
+    if (TAP.matches || isCovered()) return;
     const nearEdge = window.innerWidth - e.clientX < EDGE
       && Math.abs(e.clientY - window.innerHeight / 2) < window.innerHeight * BAND;
     // the labels keep it open, not the veil behind them

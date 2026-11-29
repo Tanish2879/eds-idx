@@ -1,9 +1,9 @@
 /* Register Form "Booking" style, loaded by register-form.js only when the style is used: the
-   dealer's quote request, its details and review steps (register-form-booking.js), in the dealer "Get in touch" look: a light form beside the map
-   card. Desktop follows the prototype's 1280 × 720 frame (1u = 1px there, scaling with the
+   dealer's quote request, its details and review steps (register-form-booking.js), in the
+   dealer "Get in touch" look: a light form beside the Find Us card. Desktop follows the prototype's 1280 × 720 frame (1u = 1px there, scaling with the
    screen); phones follow the dealer mobile design's 375 frame (1u = 1 design px fitted to the
-   screen width, as its --u, never below 0.8px) and its order: the heading, the details, the map
-   card, then Continue; the pop-ups are centred cards there (the phone block at the end). */
+   screen width, as its --u, never below 0.8px) and its order: the heading, the details, the
+   Find Us card, then Continue; the pop-ups are centred cards there (the phone block at the end). */
 
 .register-form-wrapper:has(> .register-form.booking) {
   background-color: transparent;
@@ -38,14 +38,17 @@
   @media (width >= 900px) {
     --rfb-u: max(0.75px, min(100vw / 1280, 100svh / 720));
 
-    /* the map card on the right, the form on the left: 466 + 60 + 625 in the frame */
+    /* the form on the left, the Find Us card on the right: the frame's 1091u of columns split
+       50 / 50 (545.5u each) with the 60u gap between */
+    --rfb-cols: calc(1091 * var(--rfb-u));
+
     flex-direction: row-reverse;
     align-items: center;
     justify-content: center;
     gap: calc(60 * var(--rfb-u));
   }
 
-  /* --- the map card --- */
+  /* --- the Find Us card's box (its content: the Find Us card rules below) --- */
   .media {
     flex: 0 1000 calc(200 * var(--rfb-u));
     min-height: calc(120 * var(--rfb-u));
@@ -53,158 +56,11 @@
     border-radius: calc(20 * var(--rfb-u));
     background-color: #f3f3f3;
 
-    /* the dealer's pin: a pulsing halo around a dot ringed in white */
-    &::before,
-    &::after {
-      content: '';
-      position: absolute;
-      z-index: 1;
-      left: calc(50% + 6.5 * var(--rfb-u));
-      top: calc(50% + 4 * var(--rfb-u));
-      border-radius: 50%;
-      pointer-events: none;
-    }
-
-    &::before {
-      width: calc(40 * var(--rfb-u));
-      height: calc(40 * var(--rfb-u));
-      margin: calc(-20 * var(--rfb-u)) 0 0 calc(-20 * var(--rfb-u));
-      background: rgb(0 0 0 / 14%);
-      animation: register-form-booking-ping 2.2s ease-out infinite;
-    }
-
-    &::after {
-      width: calc(12 * var(--rfb-u));
-      height: calc(12 * var(--rfb-u));
-      margin: calc(-6 * var(--rfb-u)) 0 0 calc(-6 * var(--rfb-u));
-      background: var(--rfb-ink);
-      box-shadow:
-        0 0 0 calc(2 * var(--rfb-u)) var(--color-white),
-        0 0 0 calc(14 * var(--rfb-u)) rgb(0 0 0 / 14%);
-    }
-
     @media (width >= 900px) {
-      flex: 0 0 calc(625 * var(--rfb-u));
+      flex: 0 0 calc(var(--rfb-cols) * 0.5);
       height: calc(590 * var(--rfb-u));
       margin: 0;
       border-radius: calc(20 * var(--rfb-u));
-    }
-  }
-
-  /* --- with a Map Address: the Google map of it (register-form-booking.js buildMap), in grey,
-     over the authored image; the pin on the address (the map's centre) and its pop-up --- */
-  .media.has-map {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-  }
-
-  .booking-map-frame {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    filter: grayscale(1) contrast(0.92) brightness(1.04);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.4s;
-  }
-
-  .media.is-map-loaded .booking-map-frame {
-    opacity: 1;
-  }
-
-  /* the pin: a black dot ringed in white on a grey disc (46u), in a pulsing faint halo (88u) */
-  .booking-map-pin {
-    position: absolute;
-    z-index: 2;
-    top: 50%;
-    left: 50%;
-    width: calc(14 * var(--rfb-u));
-    height: calc(14 * var(--rfb-u));
-    margin: calc(-7 * var(--rfb-u)) 0 0 calc(-7 * var(--rfb-u));
-    border-radius: 50%;
-    background: #0a0a0a;
-    box-shadow:
-      0 0 0 calc(2.5 * var(--rfb-u)) var(--color-white),
-      0 0 0 calc(16 * var(--rfb-u)) rgb(0 0 0 / 16%);
-    pointer-events: none;
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: calc(88 * var(--rfb-u));
-      height: calc(88 * var(--rfb-u));
-      margin: calc(-44 * var(--rfb-u)) 0 0 calc(-44 * var(--rfb-u));
-      border-radius: 50%;
-      background: rgb(0 0 0 / 6%);
-      animation: register-form-booking-ping 2.2s ease-out infinite;
-    }
-  }
-
-  /* the pop-up: the name over the address, a white card with a notch, 58u above the pin */
-  .booking-map-tip {
-    position: absolute;
-    z-index: 3;
-    bottom: calc(50% + 58 * var(--rfb-u));
-    left: 50%;
-    display: flex;
-    flex-direction: column;
-    gap: calc(4 * var(--rfb-u));
-    max-width: calc(100% - 32px);
-    padding: calc(12 * var(--rfb-u)) calc(14 * var(--rfb-u));
-    border-radius: calc(8 * var(--rfb-u));
-    background: var(--color-white);
-    box-shadow: 0 calc(4 * var(--rfb-u)) calc(16 * var(--rfb-u)) rgb(0 0 0 / 8%);
-    color: #0a0a0a;
-    font-family: var(--font-family-base);
-    white-space: nowrap;
-    transform: translateX(-50%);
-    pointer-events: none;
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 100%;
-      left: 50%;
-      width: calc(14 * var(--rfb-u));
-      height: calc(8 * var(--rfb-u));
-      margin-left: calc(-7 * var(--rfb-u));
-      background: var(--color-white);
-      clip-path: polygon(0 0, 100% 0, 50% 100%);
-    }
-  }
-
-  .booking-map-name {
-    overflow: hidden;
-    font-size: calc(14 * var(--rfb-u));
-    font-weight: var(--font-weight-medium);
-    line-height: 1.2;
-    text-overflow: ellipsis;
-  }
-
-  .booking-map-address {
-    overflow: hidden;
-    color: var(--rfb-muted);
-    font-size: calc(11 * var(--rfb-u));
-    line-height: 1.3;
-    text-overflow: ellipsis;
-  }
-
-  /* the whole card opens the address in Google Maps */
-  .booking-map-open {
-    position: absolute;
-    z-index: 4;
-    inset: 0;
-    border-radius: inherit;
-
-    &:focus-visible {
-      outline: 2px solid var(--rfb-ink);
-      outline-offset: -4px;
     }
   }
 
@@ -215,9 +71,9 @@
     padding: calc(20 * var(--rfb-u)) calc(20 * var(--rfb-u)) calc(24 * var(--rfb-u));
 
     @media (width >= 900px) {
-      /* room around the 466u column so the scroll box doesn't clip the focus rings; the
-         form runs 1u lower than the map card, as in the frame */
-      flex: 0 0 calc(466 * var(--rfb-u) + 64px);
+      /* the 50% column, with room around it so the scroll box doesn't clip the focus rings;
+         the form runs 1u lower than the Find Us card, as in the frame */
+      flex: 0 0 calc(var(--rfb-cols) * 0.5 + 64px);
       height: calc(591 * var(--rfb-u) + 8px);
       margin: -4px -32px calc(-4px - var(--rfb-u));
       padding: 4px 32px;
@@ -231,6 +87,50 @@
       .back {
         width: auto;
       }
+
+      /* the heading stays; longer details scroll inside the column, not the section */
+      overflow: hidden;
+
+      .form,
+      .fields[data-screen='fields'] {
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+
+      /* the details scroll in their own box; Continue stays below it, outside the scroll */
+      .booking-scroll {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+
+        /* the 4px around keeps the fields' focus rings inside the scroll box */
+        margin: -4px;
+        padding: 4px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+
+      /* a fade where the details meet Continue */
+      .fields[data-screen='fields'] > .booking-actions {
+        position: relative;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset: auto 0 100%;
+          height: calc(16 * var(--rfb-u));
+          background: linear-gradient(to top, var(--section-bg, #fcfdfc), transparent);
+          pointer-events: none;
+          transition: opacity 0.2s;
+        }
+
+        /* scrolled to the end (register-form-booking.js): nothing more under it */
+        &.is-details-end::before {
+          opacity: 0;
+        }
+      }
     }
   }
 
@@ -242,7 +142,8 @@
     translate: 0 -0.12em;
   }
 
-  /* two lines: the first in ink, "Meridian Motors" in grey */
+  /* two lines: the authored text in ink, the dealer's name under it in grey
+     (register-form-booking.js); without a name found, the first line in ink */
   .heading {
     margin: 0 0 calc(16 * var(--rfb-u));
     color: var(--rfb-quiet);
@@ -253,8 +154,17 @@
     letter-spacing: -0.01em;
     text-transform: uppercase;
 
-    &::first-line {
+    &:not(.has-dealer)::first-line {
       color: var(--rfb-ink);
+    }
+
+    &.has-dealer {
+      color: var(--rfb-ink);
+    }
+
+    .heading-dealer {
+      display: block;
+      color: var(--rfb-quiet);
     }
 
     @media (width >= 900px) {
@@ -382,7 +292,9 @@
   }
 
   .fields > .row,
-  .fields > .field {
+  .fields > .field,
+  .booking-scroll > .row,
+  .booking-scroll > .field {
     margin-top: calc(12 * var(--rfb-u));
   }
 
@@ -751,6 +663,7 @@
     margin: auto;
     padding: calc(40 * var(--rfb-u));
     overflow: auto;
+    scrollbar-width: none; /* still scrolls, no bar */
     border: 0;
     border-radius: calc(24 * var(--rfb-u));
     background: var(--color-white);
@@ -759,6 +672,10 @@
     opacity: 1;
     transform: none;
     transition: opacity 0.35s, transform 0.5s var(--rfb-ease), overlay 0.35s allow-discrete, display 0.35s allow-discrete;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
 
     &::backdrop {
       background: rgb(0 0 0 / 32%);
@@ -997,44 +914,31 @@
       line-height: 1.45;
     }
 
-    /* the map card (#mapC), moved here by register-form-booking.js: up to 206 tall, 16 under
-       the notice, the pin where the design has it */
+    /* the details' scroll box is a desktop thing: on phones its contents flow as before */
+    .booking-scroll {
+      display: contents;
+    }
+
+    /* the Find Us card, moved here by register-form-booking.js: under Continue, last */
     .media {
-      flex: 1 1 calc(206 * var(--rfb-u));
-      min-height: 0;
-      max-height: calc(206 * var(--rfb-u));
-      margin: calc(16 * var(--rfb-u)) 0 0;
+      order: 3;
+      margin: 0 0 calc(24 * var(--rfb-u));
       border-radius: calc(20 * var(--rfb-u));
       background-color: #eee;
-
-      &::before,
-      &::after {
-        left: calc(174 * var(--rfb-u));
-        top: calc(50% + 15 * var(--rfb-u));
-      }
-
-      &.is-tiny {
-        visibility: hidden;
-      }
-
-      /* with the Google map: tall enough for the pin's pop-up (the column scrolls if need be) */
-      &.has-map {
-        min-height: calc(176 * var(--rfb-u));
-        visibility: visible;
-      }
     }
 
-    /* the pop-up closer to the pin on the phone's shorter map */
-    .booking-map-tip {
-      bottom: calc(50% + 32 * var(--rfb-u));
-      padding: calc(10 * var(--rfb-u)) calc(12 * var(--rfb-u));
-    }
-
-    /* Continue: 48 tall, 20 above the foot of the screen (and the home bar); the status line
-       goes above it, so the button keeps the bottom room even when the column scrolls */
+    /* Continue: 48 tall, 20 above the foot of the screen (and the home bar), held there while
+       the details scroll under it, then resting above the Find Us card; the status line goes
+       above it */
     .fields > .booking-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
       order: 2;
       padding: calc(21 * var(--rfb-u)) 0 calc(20 * var(--rfb-u) + env(safe-area-inset-bottom, 0px));
+
+      /* the top of its padding fades the details scrolling under it */
+      background: linear-gradient(to bottom, transparent, var(--section-bg, #fcfdfc) calc(16 * var(--rfb-u)));
     }
 
     .fields > .status {
@@ -1200,25 +1104,475 @@
     }
   }
 
-  /* with the map, the image's own pin gives way to the map's (last: it outranks the pins) */
-  .media.has-map::before,
-  .media.has-map::after {
-    content: none;
+  /* the consents' links (Terms of Use, Privacy Policy, Know More) read as links */
+  .consent-text a {
+    color: var(--rfb-ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* the second consent, 10 under the first (last: it outranks the consent's own margins) */
+  .fields .field:has(.consent) + .field:has(.consent) {
+    margin-top: calc(10 * var(--rfb-u));
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .media::before,
-    .booking-map-pin::before,
     .booking-sent-status::after {
       animation: none;
     }
 
-    .booking-map-frame {
-      transition: none;
-    }
-
     .booking-modal,
     .booking-modal::backdrop {
+      transition: none;
+    }
+  }
+}
+
+/* --- the Find Us card (register-form-booking.js buildWayfind), the right side: holding "Our showroom", a drawing of the location (rings and
+   a crosshair, the pin in an ink badge), the dealer's details, Get directions (the form's black
+   button) and the closing line. Nothing in it is a clipped absolute layer, so the section snap
+   reads it as page content (scripts/section-snap.js). The block's wayfind class is set by
+   register-form-booking.js --- */
+.register-form.booking.wayfind {
+  --wf-rule: rgb(0 0 0 / 10%); /* dividers on the card's grey */
+  --wf-ring: var(--color-gray-10);
+  --wf-cross: var(--color-gray-20);
+  --wf-cy: 50%; /* the drawing's centre, top to bottom: rings, crosshair and pin */
+
+  .media.has-wayfind {
+    display: flex;
+  }
+
+  .has-wayfind > .wayfind {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: calc(24 * var(--rfb-u)) calc(28 * var(--rfb-u));
+    color: var(--rfb-ink);
+    font-family: var(--font-family-base);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  /* the form's label type: 12u medium */
+  .wayfind-head,
+  .wayfind-eyebrow,
+  .wayfind-meta,
+  .wayfind-note {
+    font-size: calc(12 * var(--rfb-u));
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+
+  .wayfind-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(16 * var(--rfb-u));
+  }
+
+  /* "Our showroom", after an ink dot */
+  .wayfind-head > :where(.wayfind-eyebrow) {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(8 * var(--rfb-u));
+    color: var(--rfb-ink);
+
+    &::before {
+      content: '';
+      width: calc(6 * var(--rfb-u));
+      height: calc(6 * var(--rfb-u));
+      border-radius: 50%;
+      background: var(--rfb-ink);
+    }
+  }
+
+  /* the drawing: white, rings fading out to the sides, a dashed crosshair through the pin */
+  .wayfind-map {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: calc(120 * var(--rfb-u));
+    margin-top: calc(16 * var(--rfb-u));
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: calc(12 * var(--rfb-u));
+    background: var(--color-white);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    &::before {
+      background: repeating-radial-gradient(
+        circle at 50% var(--wf-cy),
+        transparent 0 calc(34 * var(--rfb-u)),
+        var(--wf-ring) calc(34 * var(--rfb-u)) calc(36 * var(--rfb-u))
+      );
+      mask-image: radial-gradient(circle farthest-side at 50% var(--wf-cy), #000 35%, transparent 100%);
+    }
+
+    &::after {
+      background:
+        repeating-linear-gradient(to bottom, var(--wf-cross) 0 calc(4 * var(--rfb-u)), transparent 0 calc(8 * var(--rfb-u)))
+        50% 0 / 1px 100% no-repeat,
+        repeating-linear-gradient(to right, var(--wf-cross) 0 calc(4 * var(--rfb-u)), transparent 0 calc(8 * var(--rfb-u)))
+        0 var(--wf-cy) / 100% 1px no-repeat;
+    }
+  }
+
+  /* the coordinates in the top corners */
+  .wayfind-lat,
+  .wayfind-long {
+    position: absolute;
+    z-index: 1;
+    top: calc(14 * var(--rfb-u));
+    color: var(--rfb-muted);
+    font-size: calc(11 * var(--rfb-u));
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .wayfind-lat {
+    left: calc(16 * var(--rfb-u));
+  }
+
+  .wayfind-long {
+    right: calc(16 * var(--rfb-u));
+  }
+
+  /* the pin: white on an ink badge, in a soft halo that pulses out */
+  .wayfind-pin {
+    position: absolute;
+    top: var(--wf-cy);
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: calc(48 * var(--rfb-u));
+    height: calc(48 * var(--rfb-u));
+    border-radius: 50%;
+    background: var(--rfb-ink);
+    color: var(--color-white);
+    box-shadow:
+      0 0 0 calc(10 * var(--rfb-u)) rgb(0 0 0 / 8%),
+      0 0 0 calc(22 * var(--rfb-u)) rgb(0 0 0 / 4%);
+    translate: -50% -50%;
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-radius: 50%;
+      background: rgb(0 0 0 / 10%);
+      animation: register-form-booking-ping 2.2s ease-out infinite;
+    }
+
+    svg {
+      flex: 0 0 auto;
+      display: block;
+      width: calc(22 * var(--rfb-u));
+      height: calc(22 * var(--rfb-u));
+    }
+  }
+
+  /* the region, on a white pill near the foot of the drawing */
+  .wayfind-region {
+    position: absolute;
+    z-index: 1;
+    bottom: calc(14 * var(--rfb-u));
+    left: 50%;
+    padding: calc(5 * var(--rfb-u)) calc(12 * var(--rfb-u));
+    border-radius: calc(999 * var(--rfb-u));
+    background: var(--color-white);
+    box-shadow: inset 0 0 0 1px var(--wf-rule);
+    color: var(--rfb-ink);
+    font-size: calc(12 * var(--rfb-u));
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+
+  /* --- the details --- */
+  .wayfind-details {
+    display: flex;
+    flex-direction: column;
+    margin-top: calc(24 * var(--rfb-u));
+  }
+
+  .wayfind-find {
+    color: var(--rfb-muted);
+  }
+
+  /* the dealer's name in the heading's display caps, drawn 0.12em higher as the heading is */
+  .wayfind-name {
+    margin: calc(10 * var(--rfb-u)) 0 0;
+    color: var(--rfb-ink);
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-medium);
+    font-size: calc(28 * var(--rfb-u));
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+    translate: 0 -0.12em;
+  }
+
+  /* the intro's type */
+  .wayfind-address {
+    margin-top: calc(12 * var(--rfb-u));
+    color: var(--rfb-muted);
+    font-size: calc(14 * var(--rfb-u));
+    line-height: 1.45;
+  }
+
+  /* the city, the PIN under it */
+  .wayfind-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(6 * var(--rfb-u));
+    margin-top: calc(16 * var(--rfb-u));
+    padding-top: calc(14 * var(--rfb-u));
+    border-top: 1px solid var(--wf-rule);
+  }
+
+  /* desktop: the city and PIN on the left of Get directions, in one row under the rule (the
+     rule moves onto the address, so it still runs the card's width) */
+  @media (width >= 900px) {
+    .wayfind-details {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: calc(16 * var(--rfb-u));
+      align-items: center;
+
+      > * {
+        grid-column: 1 / -1;
+      }
+
+      > .wayfind-address {
+        padding-bottom: calc(16 * var(--rfb-u));
+        border-bottom: 1px solid var(--wf-rule);
+      }
+
+      > .wayfind-meta {
+        grid-column: 1;
+        margin-top: calc(14 * var(--rfb-u));
+        padding-top: 0;
+        border-top: 0;
+      }
+
+      > .wayfind-directions {
+        grid-column: 2;
+        align-self: center;
+        margin-top: calc(14 * var(--rfb-u));
+      }
+    }
+  }
+
+  .wayfind-city {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--rfb-u));
+    color: var(--rfb-ink);
+
+    svg {
+      flex: 0 0 auto;
+      display: block;
+      width: calc(14 * var(--rfb-u));
+      height: calc(14 * var(--rfb-u));
+    }
+  }
+
+  .wayfind-postcode {
+    color: var(--rfb-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* under the city's name, past its pin icon (14u + the 6u gap) */
+  .wayfind-city + .wayfind-postcode {
+    padding-left: calc(20 * var(--rfb-u));
+  }
+
+  /* Get directions: the form's black button (48u, 8u corners, 12u caps), the route icon at
+     the left, the arrow at the right; the hover is the letter glitch, as Continue's */
+  .wayfind-directions {
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--rfb-u));
+    box-sizing: border-box;
+    height: calc(48 * var(--rfb-u));
+    margin-top: calc(16 * var(--rfb-u));
+    padding: 0 calc(18 * var(--rfb-u));
+    border: 0;
+    border-radius: calc(8 * var(--rfb-u));
+    background: var(--rfb-key);
+    color: var(--color-white);
+    font-family: var(--font-family-base);
+    font-weight: var(--font-weight-regular);
+    font-size: calc(12 * var(--rfb-u));
+    line-height: 1;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+
+    svg {
+      flex: 0 0 auto;
+      display: block;
+      width: calc(16 * var(--rfb-u));
+      height: calc(16 * var(--rfb-u));
+      transition: transform 0.25s var(--rfb-ease);
+    }
+
+    /* desktop: at the card's right edge, a little wider than the hero CTA (224u against its
+       192u), growing only if the label needs more */
+    @media (width >= 900px) {
+      align-self: flex-end;
+      gap: calc(8 * var(--rfb-u));
+      padding: 0 calc(16 * var(--rfb-u));
+      width: max-content;
+      min-width: calc(224 * var(--rfb-u));
+    }
+
+    /* no colour change on hover: the label's letter glitch is the hover (scripts/utils/glitch.js) */
+    &:hover {
+      background: var(--rfb-key);
+      color: var(--color-white);
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--rfb-ink);
+      outline-offset: 2px;
+    }
+  }
+
+  .wayfind-directions-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+  }
+
+  /* the closing line along the card's foot, at its right end with the arrow, 8px under Get
+     directions (p.: it outranks the card's p { margin: 0 }) */
+  .wayfind p.wayfind-note {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: calc(12 * var(--rfb-u));
+    margin-top: 8px;
+    color: var(--rfb-muted);
+
+    svg {
+      flex: 0 0 auto;
+      display: block;
+      width: calc(14 * var(--rfb-u));
+      height: calc(14 * var(--rfb-u));
+      color: var(--rfb-ink);
+    }
+  }
+
+  /* phones: under the details, above Continue, at its own height (the column scrolls past it,
+     then the page carries on); a shorter drawing and tighter spacing */
+  @media (width < 900px) {
+    .media.has-wayfind {
+      flex: 0 0 auto;
+      min-height: 0;
+      max-height: none;
+      visibility: visible;
+    }
+
+    .has-wayfind > .wayfind {
+      padding: calc(16 * var(--rfb-u));
+    }
+
+    /* the centre a little higher, clear of the region under it */
+    .wayfind-map {
+      --wf-cy: 42%;
+
+      flex: 0 0 calc(112 * var(--rfb-u));
+      min-height: 0;
+      margin-top: calc(12 * var(--rfb-u));
+    }
+
+    .wayfind-pin {
+      width: calc(40 * var(--rfb-u));
+      height: calc(40 * var(--rfb-u));
+      box-shadow:
+        0 0 0 calc(8 * var(--rfb-u)) rgb(0 0 0 / 8%),
+        0 0 0 calc(14 * var(--rfb-u)) rgb(0 0 0 / 4%);
+
+      svg {
+        width: calc(18 * var(--rfb-u));
+        height: calc(18 * var(--rfb-u));
+      }
+    }
+
+    .wayfind-lat,
+    .wayfind-long {
+      top: calc(10 * var(--rfb-u));
+    }
+
+    .wayfind-lat {
+      left: calc(12 * var(--rfb-u));
+    }
+
+    .wayfind-long {
+      right: calc(12 * var(--rfb-u));
+    }
+
+    .wayfind-region {
+      bottom: calc(10 * var(--rfb-u));
+      padding: calc(4 * var(--rfb-u)) calc(10 * var(--rfb-u));
+    }
+
+    .wayfind-details {
+      margin-top: calc(16 * var(--rfb-u));
+    }
+
+    .wayfind-name {
+      margin-top: calc(6 * var(--rfb-u));
+      font-size: calc(20 * var(--rfb-u));
+    }
+
+    .wayfind-address {
+      margin-top: calc(8 * var(--rfb-u));
+      font-size: calc(13 * var(--rfb-u));
+      line-height: 1.4;
+    }
+
+    .wayfind-meta {
+      margin-top: calc(12 * var(--rfb-u));
+      padding-top: calc(12 * var(--rfb-u));
+    }
+
+    .wayfind-directions {
+      margin-top: calc(14 * var(--rfb-u));
+      letter-spacing: 0.02em;
+    }
+
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wayfind-pin::before {
+      animation: none;
+    }
+
+    .wayfind-directions svg {
       transition: none;
     }
   }

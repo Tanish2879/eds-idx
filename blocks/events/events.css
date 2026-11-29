@@ -17,7 +17,7 @@ main > .section.events-container {
 /* Mobile (Figma 402×874 frame). Every size is Figma px × --ev-u, so the whole
    layout scales down to fit one screen under the fixed header. */
 .block.events {
-  --ev-u: clamp(0.7px, min(100vw / 402, 100svh / 874), 1px); /* same unit as the header */
+  --ev-u: calc(clamp(0.7px, min(100vw / 402, 100svh / 874), 1px) * var(--ev-fit, 1)); /* same unit as the header */
   --ev-top: calc(134 * var(--ev-u)); /* header pill bottom (44 + 50) + 40 */
   --ev-title-size: calc(40 * var(--ev-u));
   --ev-title-lh: calc(48 * var(--ev-u));
@@ -67,7 +67,7 @@ main > .section.events-container {
   @media (width >= 900px) {
     /* the height budget is the 1000 Figma frame plus the arrows under the
        cards (~60), so they still fit on short laptop screens */
-    --ev-u: clamp(0.5px, min(100vw / 1728, 100svh / 1060), 1px);
+    --ev-u: calc(clamp(0.5px, min(100vw / 1728, 100svh / 1060), 1px) * var(--ev-fit, 1));
     --ev-top: calc(175 * var(--ev-u)); /* header pill (40 + 55) + 80 */
     --ev-title-size: calc(100 * var(--ev-u));
     --ev-title-lh: calc(90 * var(--ev-u));
@@ -121,7 +121,7 @@ main > .section.events-container {
      together with the section snap. */
   & .events-title-text {
     display: inline-block;
-    transform: translateY(calc(-190 * var(--ev-u) * (1 - var(--enter-title, var(--enter, 1)))));
+    transform: translateY(calc(-1 * max(190 * var(--ev-u), 100% + 0.2em) * (1 - var(--enter-title, var(--enter, 1)))));
   }
 
   & .events-stage {

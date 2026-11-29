@@ -72,6 +72,19 @@ export const BLOCK_TYPES = {
   header: 'nav',
   footer: 'nav',
   'promo-footer': 'nav',
+  floater: 'nav',
+  'interactive-showcase': 'showcase',
+  'article-carousel': 'carousel',
+  'featured-blogs': 'carousel',
+  cards: 'cards',
+  tabs: 'tabs',
+  events: 'events',
+  accordion: 'accordion',
+  'article-info': 'article',
+  modal: 'modal',
+  'spec-table': 'spec-table',
+  table: 'table',
+  video: 'media',
 };
 
 /**
@@ -95,47 +108,113 @@ export function componentOf(el) {
     name: block.dataset.componentName || block.dataset.blockName || block.classList[0] || null,
     type: block.dataset.componentType || block.dataset.blockType || 'content',
     variant: block.dataset.variant || 'default',
-    title: (heading && token(heading.textContent)) || null,
+    title: block.dataset.componentTitle || (heading && token(heading.textContent)) || null,
     position: Number(itemPosition || block.closest('.section')?.dataset.sectionIndex) || null,
   };
 }
 
 /**
- * Fallback CTA identities for elements with no authoring path to override
- * them — the hero/footer/promo-footer CTAs are authored as plain richtext
- * links (see blocks/hero/_hero.json), with no field for a tracking identity,
- * so these are effectively always applied, not just a last resort. Single
- * source of truth so a value only needs to change in one place.
+ * Gives a link in a section's default content (outside any block) the component
+ * componentOf() would otherwise not find; the title is the section heading.
  */
-export const DEFAULT_CTA = {
-  heroRegister: 'teaser-hero:brand-launch:notify-me',
-  footerRegister: 'teaser-footer:brand-launch:notify-me',
-};
+export function tagComponent(el, name) {
+  if (!el || el.closest('.block, [data-component-name]')) return;
+  el.dataset.componentName = name;
+  el.dataset.componentType = BLOCK_TYPES[name] || 'content';
+  const heading = el.closest('.section')?.querySelector('h1, h2, h3');
+  const title = token(heading?.textContent);
+  if (title) el.dataset.componentTitle = title;
+}
 
-/** teaser-footer:<platform>:follow — shared by footer.js and promo-footer.js. */
-export function socialCta(platform) {
-  return `teaser-footer:${token(platform) || 'not-set'}:follow`;
+/** id the register-form block gives its form; a link to `#register` is a Register Interest link. */
+export const REGISTER_ID = 'register';
+
+/** True when the link's href hash equals REGISTER_ID, whatever the path or label. */
+function isRegisterLink(el) {
+  const href = el?.getAttribute?.('href');
+  if (!href || !href.includes('#')) return false;
+  try {
+    return new URL(href, window.location.href).hash === `#${REGISTER_ID}`;
+  } catch {
+    return false;
+  }
+}
+
+export const FILE_RE = /\.(pdf|zip|docx?|xlsx?|pptx?|csv)$/i;
+const SOCIAL_HOSTS = ['facebook.com', 'instagram.com', 'linkedin.com', 'twitter.com', 'x.com',
+  'youtube.com', 'youtu.be', 'threads.net', 't.me', 'pinterest.com'];
+
+const hostIn = (host, list) => list.some((d) => host === d || host.endsWith(`.${d}`));
+
+function isMapUrl(url) {
+  const { hostname, pathname } = url;
+  return /(^|\.)maps\./.test(hostname)
+    || hostIn(hostname, ['maps.app.goo.gl', 'openstreetmap.org'])
+    || (/(^|\.)(google\.[a-z.]+|goo\.gl|bing\.com)$/.test(hostname) && /^\/maps/.test(pathname));
 }
 
 /**
- * teaser-footer:<link-text>:view — identity for any standalone legal-copy
- * link (privacy, terms, cookies, ...). Derived from the link's own text so
- * new legal links get tracked automatically, with no code change per link.
+ * Shared vocabulary rules for a link's interest/action; an explicit block action is kept.
+ * Register link, tel: and mailto: override; otherwise the default "view" is derived
+ * from the element (tab → filter, social → follow, map → directions, file → download).
  */
+export function refineCta(el, href, current) {
+  if (isRegisterLink(el)) return { interest: 'register-interest', action: 'notify-me' };
+  if (href?.startsWith('tel:')) return { interest: 'phone', action: 'call' };
+  if (href?.startsWith('mailto:')) return { interest: 'email', action: 'email' };
+  if (current.action !== 'view') return current;
+
+  if (el.getAttribute('role') === 'tab' || el.hasAttribute('aria-selected')) {
+    return { ...current, action: 'filter' };
+  }
+  let url = null;
+  try { url = href ? new URL(href, window.location.href) : null; } catch { /* malformed */ }
+  if (url && /^https?:$/.test(url.protocol)) {
+    if (url.origin !== window.location.origin && hostIn(url.hostname, SOCIAL_HOSTS)) {
+      return { ...current, action: 'follow' };
+    }
+    if (isMapUrl(url)) return { ...current, action: 'directions' };
+    if (FILE_RE.test(url.pathname) || el.hasAttribute('download')) {
+      return { ...current, action: 'download' };
+    }
+  }
+  return current;
+}
+
+/**
+ * Default data-cta for a link: <location>:<label>:<action>, with refineCta applied.
+ * `label` defaults to the link text.
+ */
+export function linkCta(a, location, label = a.textContent) {
+  const { interest, action } = refineCta(a, a.getAttribute('href'), {
+    interest: token(label) || 'not-set',
+    action: 'view',
+  });
+  return `${location}:${interest}:${action}`;
+}
+
+/** footer:<platform>:follow — shared by footer.js and promo-footer.js. */
+export function socialCta(platform) {
+  return `footer:${token(platform) || 'not-set'}:follow`;
+}
+
+/** footer:<link-text>:view for the legal-copy links (privacy, terms, cookies, ...). */
 export function legalCta(linkText) {
-  return `teaser-footer:${token(linkText) || 'not-set'}:view`;
+  return `footer:${token(linkText) || 'not-set'}:view`;
 }
 
 // Agreed CTA vocabularies for the dev-mode validator.
 const VOCAB = {
-  location: ['teaser-hero', 'teaser-nav', 'teaser-sticky', 'teaser-footer',
+  location: ['hero', 'header', 'floater', 'footer',
     'social-deck', 'register-form', 'countdown',
     'stats-production', 'newsroom-hero', 'article-carousel', 'featured-blogs',
     'media-kit', 'content-listing', 'breadcrumb', 'article-toc',
-    'related-articles', 'reach-us'],
+    'related-articles', 'reach-us', 'body',
+    'cards', 'tabs', 'events', 'interactive-showcase', 'accordion', 'spec-table',
+    'about-timeline', 'about-pillars'],
   action: ['notify-me', 'view', 'watch', 'follow', 'share', 'download',
     'submit', 'back', 'change-number', 'resend',
-    'filter', 'email', 'call', 'directions'],
+    'filter', 'email', 'call', 'directions', 'book', 'click'],
   type: ['navigation', 'action', 'external', 'download'],
 };
 
