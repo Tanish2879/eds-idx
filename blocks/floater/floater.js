@@ -9,6 +9,8 @@ function tagCta(el, index) {
   if (!el.dataset.cta) {
     el.dataset.cta = linkCta(el, LOCATION);
   }
+  // the whole label for cta.text: the bar cuts long ones short (limitText)
+  if (!el.dataset.ctaText) el.dataset.ctaText = el.textContent.replace(/\s+/g, ' ').trim();
   if (index !== undefined) {
     el.dataset.ctaPosition = String(index + 1);
   }
@@ -199,7 +201,9 @@ export default function decorate(block) {
       const span = document.createElement('span');
       span.className = className;
       span.textContent = value;
-      limitText(span);
+      // the Text (e.g. the starting price) is shown whole; it only ends in … when the bar can't
+      // fit it (floater.css)
+      if (className === 'floater-name') limitText(span);
       intro.append(span);
     });
     parts.push(intro);

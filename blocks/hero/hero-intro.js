@@ -27,6 +27,7 @@
  */
 
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+import { trackInteraction } from '../../scripts/utils/datalayer.js';
 
 const GROW_MS = 1400;
 // the manifesto coming in (its first line sharp with it), each further line
@@ -324,15 +325,18 @@ function buildVideoControls(video) {
   };
   update();
 
-  sound.addEventListener('click', () => {
+  const track = (el, action, e) => trackInteraction(el, action, { value: 'hero-video' }, e);
+  sound.addEventListener('click', (e) => {
     soundOn = !soundOn;
     video.setSound(soundOn);
     update();
+    track(sound, soundOn ? 'media-unmute' : 'media-mute', e);
   });
-  playback.addEventListener('click', () => {
+  playback.addEventListener('click', (e) => {
     paused = !paused;
     video.setPaused(paused);
     update();
+    track(playback, paused ? 'media-pause' : 'media-play', e);
   });
   return controls;
 }

@@ -3,6 +3,9 @@
 // (blocks/modal). The preview respects prefers-reduced-motion and Save-Data, and plays only
 // while on screen.
 
+import { trackInteraction } from './datalayer.js';
+import { trackVideo } from './pdp-analytics.js';
+
 // an authored link to an MP4 file is a video
 export const VIDEO_RE = /\.mp4(\?.*)?$/i;
 
@@ -201,10 +204,11 @@ const onScreen = (node) => {
  * @param {Element} [film.from] the thumbnail the player grows from and shrinks back into
  *   (default: the trigger's card's `.product-film-media` / `.split-film-media`)
  * @param {string} [film.className] a class added to the player, for the opening block's variant
+ * @param {object} [film.analytics] { name }: tracks the film's milestones and sound button
  * @param {HTMLElement} [trigger]
  */
 export async function openFilm({
-  src, poster, eyebrow, title, body = [], captions, captionsLang, from, className,
+  src, poster, eyebrow, title, body = [], captions, captionsLang, from, className, analytics,
 }, trigger) {
   const [{ createModal }, { loadCSS }] = await Promise.all([
     import('../../blocks/modal/modal.js'),
@@ -293,7 +297,15 @@ export async function openFilm({
   const playPause = () => (video.paused ? video.play().catch(() => {}) : video.pause());
   toggle.addEventListener('click', playPause);
   video.addEventListener('click', playPause);
-  sound.addEventListener('click', () => { video.muted = !video.muted; });
+  sound.addEventListener('click', (e) => {
+    video.muted = !video.muted;
+    if (analytics) {
+      trackInteraction(trigger, video.muted ? 'media-mute' : 'media-unmute', {
+        value: analytics.name,
+      }, e);
+    }
+  });
+  if (analytics) trackVideo(video, analytics.name, trigger);
   sync();
 
   const motion = !reduceMotion();

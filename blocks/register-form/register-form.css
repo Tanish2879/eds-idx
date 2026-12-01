@@ -36,7 +36,7 @@
 
     /* desktop privacy copy follows the Figma 1280 × 720 frame: 1 at
        1280 × 720, scaling with the screen (1.5 at 1920 × 1080) */
-    --rf-privacy-u: clamp(0.75px, min(100vw / 1280, 100svh / 720), 1.5px);
+    --rf-privacy-u: clamp(1px, min(100vw / 1280, 100svh / 720), 1.5px);
   }
 
   &[data-aue-resource] {
@@ -237,8 +237,11 @@
   }
 
   .input.code {
+    display: flex;
     flex: 0 0 calc(80 * var(--rf-u));
+    align-items: center;
     text-align: left;
+    user-select: none;
 
     /* the static +91 reads as placeholder text, not a typed value */
     font-family: var(--font-family-base);
@@ -531,7 +534,7 @@
     @media (width >= 900px) {
       margin-top: calc(48 * var(--rf-u));
       color: var(--rf-notice);
-      opacity: 0.5;
+      opacity: 0.75;
       font-size: calc(12 * var(--rf-privacy-u)); /* Figma 1280: 12 / 16 */
       line-height: 1.3333;
       letter-spacing: -0.02em;
@@ -948,27 +951,9 @@
   display: none;
 }
 
-.grecaptcha-badge {
-  z-index: 9999 !important;
-}
-
-/* collapsed to the logo until its toggle opens it (register-form.js); the
-   extra specificity and !important outrank Google's own hover expansion */
-body .grecaptcha-badge:not(.is-expanded) {
-  right: -186px !important;
-}
-
-body .grecaptcha-badge.is-expanded {
-  right: 0 !important;
-}
-
-/* invisible, over the 70px logo at the badge's left end */
-.grecaptcha-badge .grecaptcha-toggle {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 70px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
+/* a tablet's narrow column keeps gutters on both sides (the dealer form lays out its own) */
+@media (width >= 900px) {
+  .register-form:not(.booking) .content :is(.heading, .intro, .form, .notice, .back) {
+    max-width: 84%;
+  }
 }

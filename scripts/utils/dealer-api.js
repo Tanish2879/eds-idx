@@ -49,7 +49,20 @@ export function directionsTo(point, address) {
   return destination ? `https://www.google.com/maps/dir/?api=1&destination=${destination}` : '';
 }
 
-export class DealerApiError extends Error {}
+export class DealerApiError extends Error {
+  /**
+   * @param {string} message
+   * @param {boolean} [notFound] the API found nothing for the search (e.g. "No dealers found"),
+   *   rather than failing
+   */
+  constructor(message, notFound = false) {
+    super(message);
+    this.notFound = notFound;
+  }
+}
+
+// the API's answer when a search matches nothing: HTTP 404 and/or status "fail", "No … found"
+const NOT_FOUND_RE = /\bno\b.*\bfound\b|\bnot found\b/i;
 
 const base = () => (getMetadata('dealers-api') || API_PATH).trim().replace(/\/+$/, '');
 
@@ -94,7 +107,9 @@ async function getJson(url) {
       // not JSON
     }
     if (!response.ok || !json || json.status !== 'ok' || !json.data) {
-      throw new DealerApiError(json?.message || `${url}: ${response.status}`);
+      const message = json?.message || `${url}: ${response.status}`;
+      const notFound = json?.status === 'fail' && NOT_FOUND_RE.test(json?.message || '');
+      throw new DealerApiError(message, notFound);
     }
     return json.data;
   } catch (error) {

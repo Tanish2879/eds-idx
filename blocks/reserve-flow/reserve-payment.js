@@ -60,9 +60,14 @@ export async function statusPath() {
   return `/${String(reserveStatusPath || '/reserve/status').trim().replace(/^\/+|\/+$/g, '')}`;
 }
 
-/** The PayU checkout URL for this environment (metadata "payu-url" overrides). */
-function payuUrl() {
-  return (getMetadata('payu-url') || '').trim() || PAYU_URLS[resolveEnv()];
+/**
+ * The PayU checkout URL: placeholder payuUrl (authored per environment), else the built-in
+ * default for this environment. redirectToPayU still refuses any host that is not a PayU
+ * checkout host.
+ */
+async function payuUrl() {
+  const { payuUrl: authored } = await fetchPlaceholders();
+  return (authored || '').trim() || PAYU_URLS[resolveEnv()];
 }
 
 /**
@@ -104,7 +109,7 @@ export async function getBookingStatus(base, transactionId) {
 export async function redirectToPayU(data) {
   let url;
   try {
-    url = new URL(payuUrl());
+    url = new URL(await payuUrl());
   } catch (e) {
     throw new PaymentError('Invalid payment URL');
   }
@@ -125,6 +130,7 @@ export async function redirectToPayU(data) {
     surl: data.surl,
     furl: data.furl,
     hash: data.hash,
+    enforce_paymethod: data.enforce_paymethod,
     udf3: `${site}${path}?payment=pending`,
     udf4: `${site}${path}?payment=success`,
     udf5: `${site}${path}?payment=failed`,

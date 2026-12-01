@@ -2,7 +2,7 @@
 
 import { getMetadata } from '../aem.js';
 import {
-  dataLayerPush, pageName, token, resetInteractions,
+  dataLayerPush, pageName, token, resetInteractions, isProductPage, setProduct,
 } from './datalayer.js';
 import { categoryTokenOf, parseDate, contentTypeFromPath } from './article-data.js';
 
@@ -15,7 +15,7 @@ const PROD_HOSTS = ['www.jswmotors.com', 'jswmotors.com', 'dealers.jswmotors.com
 function environment() {
   const host = window.location.hostname;
   if (PROD_HOSTS.includes(host)) return 'prod';
-  return getMetadata('environment') || 'dev';
+  return getMetadata('environment') || (host.startsWith('beta.') ? 'beta' : 'dev');
 }
 
 // Used when the path is too shallow to supply a section.
@@ -41,6 +41,13 @@ function pageOverride() {
 function pageFromPath(pageType) {
   const segments = window.location.pathname.split('/').filter(Boolean);
   const { length } = segments;
+
+  // /vehicles/combat -> jsw:vehicles:combat:pdp, /code-t -> jsw:code-t:landing:pdp
+  if (isProductPage()) {
+    const siteSection = token(segments[0]) || DEFAULT_SITE_SECTION;
+    const subSection = token(segments[1]) || DEFAULT_SUBSECTION;
+    return { pageName: pageName(siteSection, subSection, 'pdp'), siteSection, subSection };
+  }
 
   let page;
   let subSection;
@@ -90,6 +97,7 @@ function pageTypeOf() {
 export function milestone() {
   const authored = token(getMetadata('milestone'));
   if (authored) return authored;
+  if (isProductPage()) return 'consideration';
   const block = document.querySelector('.register-form[data-screen]');
   return (block && SCREEN_TO_MILESTONE[block.dataset.screen]) || 'awareness';
 }
@@ -164,6 +172,64 @@ function articleContent() {
   };
 }
 
+/* ---- Product page only: the product, from authored page metadata and the page's swatches ---- */
+
+// a Cover showcase's View name and the colour (or trim) it shows on load, decorated or not:
+// undecorated, read the way interactive-showcase.js reads its rows (its first item's title)
+function coverOnLoad(block) {
+  if (block.dataset.blockStatus === 'loaded') {
+    const tab = block.querySelector('[role="tab"][aria-selected="true"]');
+    return { label: block.dataset.viewLabel || '', swatch: tab?.getAttribute('aria-label') };
+  }
+  const rows = [...block.children];
+  const items = rows.filter((r) => r.dataset.aueModel === 'interactive-showcase-item'
+    || (!r.dataset.aueModel && (r.querySelector('picture, li') || r.children.length > 2)));
+  const head = rows.find((r) => r.dataset.aueModel === 'interactive-showcase')
+    || rows.find((r) => !items.includes(r));
+  const fields = rows.filter((r) => r !== head && !items.includes(r));
+  const button = fields.find((r) => r.querySelector('[data-aue-prop="link"], a'));
+  const labelRow = fields.find((r) => r.querySelector('[data-aue-prop="label"]'))
+    || fields.find((r) => r !== button);
+  const cells = [...(items[0]?.children || [])];
+  const media = cells.find((c) => c.querySelector('picture')) || cells[0];
+  const hot = cells.find((c) => c !== media && c.querySelector('li'))
+    || (cells.length >= 3 ? cells[cells.length - 1] : null);
+  const title = cells.find((c) => c.matches('[data-aue-prop="title"]') || c.querySelector('[data-aue-prop="title"]'))
+    || cells.find((c) => c !== media && c !== hot);
+  return { label: labelRow?.textContent.trim() || '', swatch: title?.textContent };
+}
+
+function swatchesOnLoad() {
+  const shown = { exteriorColour: 'not-set', interiorTrim: 'not-set' };
+  document.querySelectorAll('main .interactive-showcase.cover').forEach((block) => {
+    const { label, swatch } = coverOnLoad(block);
+    const key = /interior|trim/i.test(label) ? 'interiorTrim' : 'exteriorColour';
+    if (shown[key] === 'not-set') shown[key] = token(swatch) || 'not-set';
+  });
+  return shown;
+}
+
+const metaToken = (name) => token(getMetadata(name)) || 'not-set';
+
+function productOf() {
+  const { exteriorColour, interiorTrim } = swatchesOnLoad();
+  const product = {
+    brand: 'jsw',
+    model: metaToken('model'),
+    bodyType: metaToken('body-type'),
+    powertrain: metaToken('powertrain'),
+    variant: metaToken('variant'),
+    exteriorColour,
+    interiorTrim,
+    // the page shows a placeholder price and no availability yet
+    priceFrom: 'not-set',
+    currency: 'inr',
+    availability: 'not-set',
+  };
+  setProduct({ model: product.model, exteriorColour, interiorTrim });
+  return product;
+}
+
 // Call once per load, right before decorateMain(). Resets interaction state.
 export function pushPageView() {
   resetInteractions();
@@ -193,6 +259,8 @@ export function pushPageView() {
 
   const contentData = articleContent();
   if (contentData) payload.content = contentData;
+
+  if (isProductPage()) payload.product = productOf();
 
   dataLayerPush(payload);
 }

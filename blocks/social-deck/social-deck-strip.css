@@ -251,6 +251,11 @@ main .section.social-deck-container:has(.social-deck.strip) {
   /* 43.9 to the arrows, 44 arrows, at least 16 below */
   --sd-u: min(calc(100vw / 420), calc((100svh - var(--sd-top) - var(--sd-head-h) - 103.9px) / 451));
 
+  /* touch tablets in this layout: about 2½ cards across, not one oversized card */
+  @media (width >= 600px) {
+    --sd-u: min(calc(100vw / 832), calc((100svh - var(--sd-top) - var(--sd-head-h) - 103.9px) / 451));
+  }
+
   justify-content: flex-start;
   min-height: 100svh;
   padding: var(--sd-top) 0 0;

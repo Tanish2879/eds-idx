@@ -263,6 +263,7 @@ export default function decorateVerticalLight(block) {
     thumb.dataset.cta = button.dataset.cta;
     thumb.dataset.ctaPosition = String(i + 1);
     thumb.dataset.ctaText = button.dataset.ctaText;
+    thumb.dataset.ui = 'tab-select';
     if (img) {
       const small = document.createElement('img');
       small.src = img.currentSrc || img.src;

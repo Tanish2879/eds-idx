@@ -16,7 +16,7 @@ import {
 } from './aem.js';
 import { pushPageView, pushPageError } from './utils/pageview.js';
 import { initGlitch } from './utils/glitch.js';
-import { BLOCK_TYPES, linkCta } from './utils/datalayer.js';
+import { BLOCK_TYPES, isProductPage, linkCta } from './utils/datalayer.js';
 import { fetchPlaceholders } from './utils/common.js';
 import applyDealerName from './utils/dealer-name.js';
 import {
@@ -194,6 +194,14 @@ function decorateDataLayerHooks(main) {
       }
     });
   });
+  // product pages: variant is the authored style, read before the block adds state classes
+  if (isProductPage()) {
+    main.querySelectorAll('.block').forEach((block) => {
+      if (block.dataset.variant) return;
+      const styles = [...block.classList].filter((c) => c !== 'block' && c !== block.dataset.blockName);
+      block.dataset.variant = styles.join('-') || 'default';
+    });
+  }
 }
 
 // Section padding choices offered in the Section model (models/_section.json).
@@ -468,6 +476,13 @@ async function loadLazy(doc) {
 
   await loadSections(main);
   decorateSectionStyles(main);
+
+  if (isProductPage()) {
+    import('./utils/pdp-analytics.js')
+      .then(({ trackSectionViews }) => trackSectionViews(main))
+      // eslint-disable-next-line no-console
+      .catch((err) => console.error('section view tracking failed', err));
+  }
 
   // text laid out behind the fixed header slides down below it (not for standalone fragments)
   if (main && !isFragmentDocument()) {

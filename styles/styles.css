@@ -543,6 +543,46 @@ main .section.light-mode button.button.secondary:focus-visible {
   }
 }
 
+/* tablets: OneTrust stacks its buttons in a narrow middle column; the text takes the width
+   instead, the buttons one row under it on the right, the close button in the top corner */
+@media (768px <= width < 1280px) {
+  #onetrust-banner-sdk #onetrust-group-container {
+    width: 100% !important;
+  }
+
+  #onetrust-banner-sdk #onetrust-policy {
+    margin-right: 56px !important;
+  }
+
+  #onetrust-banner-sdk #onetrust-button-group-parent {
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 32px 24px !important;
+    transform: none !important;
+  }
+
+  #onetrust-banner-sdk #onetrust-button-group {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  #onetrust-banner-sdk #onetrust-button-group button {
+    width: auto !important;
+    min-width: 200px;
+    margin: 0 !important;
+  }
+
+  #onetrust-banner-sdk #onetrust-close-btn-container {
+    top: 12px !important;
+    transform: none !important;
+  }
+}
+
 /* CTA glitch hover (scripts/utils/glitch.js) */
 .glitch .glitch-char.is-dim {
   opacity: 0.22;
@@ -841,7 +881,6 @@ body:has([data-aue-resource]) footer .footer {
     }
   }
 
-  /* 1px edge strips Safari tints its bars from (initBarTint); hidden while the menu is open */
   .bar-tint {
     position: fixed;
     right: 0;
@@ -859,11 +898,6 @@ body:has([data-aue-resource]) footer .footer {
     &.is-top {
       top: 0;
       background-color: var(--bar-tint-top, transparent);
-    }
-
-    &.is-bottom {
-      bottom: 0;
-      background-color: var(--bar-tint-bottom, transparent);
     }
 
     html:is(.is-nav-open, .is-modal-open) & {

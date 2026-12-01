@@ -1,4 +1,6 @@
-import { linkCta, token, tagComponent } from './datalayer.js';
+import {
+  isProductPage, linkCta, token, tagComponent,
+} from './datalayer.js';
 
 const isWhatsApp = (a) => /wa\.me|whatsapp\.com/i.test(a.href) || /whatsapp/i.test(a.textContent);
 
@@ -16,7 +18,15 @@ function wireLinks(links) {
   const anchors = [...links.querySelectorAll('a[href]')];
   const pdf = anchors.find((a) => !isWhatsApp(a) && /\.pdf$/i.test(new URL(a.href).pathname));
   if (!pdf) return;
-  pdf.setAttribute('download', decodeURIComponent(new URL(pdf.href).pathname.split('/').pop()));
+  const file = decodeURIComponent(new URL(pdf.href).pathname.split('/').pop());
+  pdf.setAttribute('download', file);
+  if (isProductPage()) {
+    anchors.forEach((a) => Object.assign(a.dataset, {
+      contentType: 'pdf',
+      contentCategory: 'brochure',
+      contentId: token(file.replace(/\.pdf$/i, '')) || 'not-set',
+    }));
+  }
   anchors.filter(isWhatsApp).forEach((a) => {
     if (!new URL(a.href).searchParams.has('text')) {
       const title = document.title.trim();
@@ -62,11 +72,10 @@ export default function decorateBrochure(content, id, location) {
   btn.setAttribute('aria-expanded', 'false');
   btn.setAttribute('aria-controls', links.id);
   btn.append(...label.childNodes);
-  if (location) {
-    btn.dataset.cta = `${location}:${token(btn.textContent) || 'not-set'}:view`;
-    tagComponent(btn, location);
-  }
+  if (location) btn.dataset.cta = `${location}:${token(btn.textContent) || 'not-set'}:view`;
   label.replaceChildren(btn);
+  // once attached, so the section heading is found
+  if (location) tagComponent(btn, location);
   label.classList.add('brochure-label');
   content.classList.add('brochure');
 

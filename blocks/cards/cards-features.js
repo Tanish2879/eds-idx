@@ -1,7 +1,7 @@
 // Cards "Features" style (product page: Performance, Technology, Safety).
 
 import { createOptimizedPicture } from '../../scripts/aem.js';
-import { token } from '../../scripts/utils/datalayer.js';
+import { token, trackInteraction } from '../../scripts/utils/datalayer.js';
 
 // html class read by section-snap.js and styles.css to hold the page still (as blocks/modal)
 const OPEN_CLASS = 'is-modal-open';
@@ -695,11 +695,20 @@ export default function decorateFeatures(block, ul) {
     }, () => {}).finally(() => { swapping = false; });
   };
 
+  // feature-next / feature-close name the card being left or closed
+  const trackFeature = (action, i, e) => trackInteraction(block, action, {
+    value: cards[i]?.name, index: i + 1, total: cards.length,
+  }, e);
+  const userClose = (e) => {
+    if (dialog.open && !closing) trackFeature('feature-close', current, e);
+    requestClose();
+  };
+
   // Escape: closed the same way as the close button (Chrome may close at once on a second
   // Escape; the close handler below tidies up either way)
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-    requestClose();
+    userClose(e);
   });
   dialog.addEventListener('close', () => {
     stop();
@@ -714,9 +723,12 @@ export default function decorateFeatures(block, ul) {
     }
     back.focus({ preventScroll: true, focusVisible: !byPointer });
   });
-  parts.close.addEventListener('click', requestClose);
-  parts.back.addEventListener('click', requestClose);
-  parts.next?.addEventListener('click', showNext);
+  parts.close.addEventListener('click', userClose);
+  parts.back.addEventListener('click', userClose);
+  parts.next?.addEventListener('click', (e) => {
+    if (!swapping) trackFeature('feature-next', current, e);
+    showNext();
+  });
 
   cards.forEach((card, i) => {
     const button = document.createElement('button');
@@ -730,6 +742,7 @@ export default function decorateFeatures(block, ul) {
     card.li.dataset.cta = `cards:${token(card.name) || 'not-set'}:view`;
     card.li.dataset.ctaPosition = String(i + 1);
     card.li.dataset.ctaText = card.name;
+    card.li.dataset.ui = 'feature-open';
     button.addEventListener('keydown', () => button.classList.remove('is-quiet-focus'));
     // a stat tile's "+" follows its value; an image card's sits in its corner
     const statTitle = card.li.classList.contains('is-stat') && card.li.querySelector('.ft-title');
@@ -738,6 +751,7 @@ export default function decorateFeatures(block, ul) {
     card.li.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
       byPointer = e.detail > 0;
+      if (!dialog.open) trackFeature('feature-open', i, e);
       open(i);
     });
     // the larger picture starts loading as the pointer or focus reaches the card

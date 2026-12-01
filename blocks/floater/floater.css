@@ -59,6 +59,7 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
+    min-width: 0;
     margin: 0;
     font-family: var(--font-family-display);
     font-size: 14px;
@@ -68,9 +69,12 @@
   }
 
   .floater-text {
+    min-width: 0;
+    overflow: hidden;
     font-family: var(--font-family-base);
     color: #f2f2f2;
     letter-spacing: normal;
+    text-overflow: ellipsis;
   }
 
   .floater-rule {
@@ -378,23 +382,61 @@
         translate: 0 0;
       }
 
-      .floater-intro,
+      /* the Name before the links, as on desktop; spacing tightened so the links still fit */
+      .floater-intro {
+        flex: none;
+        padding-left: 6px;
+        font-size: 11px;
+        font-weight: var(--font-weight-medium);
+        line-height: 11px;
+        letter-spacing: 0.04em;
+      }
+
       .floater-rule {
-        display: none;
+        margin: 0 2px;
+      }
+
+      /* with other links, the last one reads as a link too (as on desktop), not a filled button */
+      &:has(.floater-link, .floater-brochure) .button:any-link {
+        border: 0;
+        background-color: transparent;
+        color: rgb(255 255 255 / 92%);
       }
 
       /* Figma 8983:7110 */
       --floater-control-h: 40px;
       --button-font-size: 11px;
       --button-line-height: 13px;
-      --button-padding: 0 9px;
+      --button-padding: 0 6px;
       --button-radius: var(--radius-8);
-      --button-letter-spacing: 0.03em;
+      --button-letter-spacing: 0.01em;
 
       :is(.floater-link, .button:any-link) {
         justify-content: center;
         margin: 0;
         padding: var(--button-padding);
+      }
+
+      /* spare room shared evenly; auto margins, so a swiping row still starts at its first item */
+      .floater-items {
+        > :is(.floater-link, .button, .floater-brochure),
+        &::after {
+          margin-inline-start: auto;
+        }
+
+        &::after {
+          content: '';
+          flex: none;
+        }
+      }
+
+      /* small phones: half a pixel smaller, so the name and the links fit on 375px screens */
+      @media (width < 380px) {
+        --button-font-size: 10.5px;
+
+        .floater-intro {
+          font-size: 10.5px;
+        }
       }
 
       /* Name + Text + one button */
@@ -410,6 +452,14 @@
 
         .floater-items {
           justify-content: flex-end;
+
+          > :is(.floater-link, .button, .floater-brochure) {
+            margin-inline-start: 0;
+          }
+
+          &::after {
+            content: none;
+          }
         }
       }
     }

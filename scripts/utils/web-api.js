@@ -48,6 +48,10 @@ function collapsibleBadge(badge) {
     setOpen(!badge.classList.contains('is-expanded'));
   });
   document.addEventListener('click', () => setOpen(false));
+  // a touch outside it closes it too (Android sends no click for a tap on an empty area)
+  document.addEventListener('pointerdown', (e) => {
+    if (!badge.contains(e.target)) setOpen(false);
+  }, { passive: true });
   badge.append(toggle);
 }
 

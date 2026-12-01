@@ -2,7 +2,7 @@
 
 import decorateBrochure from '../../scripts/utils/brochure.js';
 import { inEditor, onAuthor } from '../../scripts/utils/common.js';
-import { linkCta } from '../../scripts/utils/datalayer.js';
+import { linkCta, trackInteraction } from '../../scripts/utils/datalayer.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -315,6 +315,7 @@ function navButton(dir, label) {
   btn.className = `carousel-btn carousel-${dir}`;
   btn.setAttribute('aria-label', label);
   btn.dataset.cta = `cards:card-${dir}:view`;
+  btn.dataset.ui = `carousel-${dir}`;
   const icon = document.createElement('span');
   icon.className = 'carousel-icon';
   icon.setAttribute('aria-hidden', 'true');
@@ -430,8 +431,22 @@ function decorateStrip(block, ul, onChange) {
     glide(ms);
   };
 
-  prev.addEventListener('click', () => goTo(target - 1));
-  next.addEventListener('click', () => goTo(target + 1));
+  const trackMove = (dir, e) => {
+    const shown = wrap(target);
+    const li = cards[shown];
+    const name = li.querySelector('.label')?.textContent || li.querySelector('.title')?.textContent;
+    trackInteraction(block, dir > 0 ? 'carousel-next' : 'carousel-prev', {
+      value: name || `card-${(shown % total) + 1}`, index: (shown % total) + 1, total,
+    }, e);
+  };
+  prev.addEventListener('click', (e) => {
+    goTo(target - 1);
+    trackMove(-1, e);
+  });
+  next.addEventListener('click', (e) => {
+    goTo(target + 1);
+    trackMove(1, e);
+  });
 
   let press = null;
   let dragging = false;
@@ -525,7 +540,9 @@ function decorateStrip(block, ul, onChange) {
     if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    goTo(target + (e.key === 'ArrowRight' ? 1 : -1));
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    goTo(target + dir);
+    trackMove(dir, e);
   });
 
   setActive();

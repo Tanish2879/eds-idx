@@ -1061,3 +1061,15 @@ main > .section.has-view-tabs {
 
   }
 }
+
+.interactive-showcase.cover.editing *,
+.interactive-showcase.cover.editing *::before,
+.interactive-showcase.cover.editing *::after {
+  backdrop-filter: none !important;
+}
+
+.interactive-showcase.cover.editing .fill *,
+.interactive-showcase.cover.editing .cover-scrim {
+  filter: none !important;
+  mask-image: none !important;
+}

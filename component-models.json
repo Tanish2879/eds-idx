@@ -117,6 +117,13 @@
         "name": "dealercode",
         "label": "Dealer Code",
         "description": "Dealer pages only. The dealer's code, sent with every quote request from this page's Get in touch form (as dealerCodeSalesUnit), e.g. DLR00187."
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "model",
+        "label": "Model",
+        "description": "PDP Page - The model name of the vehicle"
       }
     ]
   },

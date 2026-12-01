@@ -593,6 +593,13 @@ export default async function decorate(block) {
   // only when the visitor asks (no autoplay) and shows "01 / 06" beside the
   // arrows, as on the Combat page design
   if (document.body.classList.contains('combat')) {
+    // the tag before a card's title and the line after it, named so their styles don't rest on
+    // adjacency (an editor's wrappers break it)
+    ul.querySelectorAll('.card-body :is(h2, h3)').forEach((title) => {
+      const [before, after] = [title.previousElementSibling, title.nextElementSibling];
+      if (before?.matches('p')) before.classList.add('cc-tag');
+      if (after?.matches('p:not(:has(> a:only-child))')) after.classList.add('cc-copy');
+    });
     const total = ul.children.length;
     const pad = (n) => String(n).padStart(2, '0');
     const count = document.createElement('p');

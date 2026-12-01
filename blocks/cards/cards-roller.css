@@ -496,6 +496,11 @@ main > .section.cards-container:has(.cards.roller.is-stepped) {
       max-width: calc(256 * var(--rl-u));
     }
 
+    /* tablets: the title's last line kept clear of the text below it */
+    @media (600px <= width < 1200px) {
+      gap: 20px;
+    }
+
     > .rl-cut {
       display: -webkit-box;
       -webkit-box-orient: vertical;

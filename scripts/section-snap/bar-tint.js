@@ -1,5 +1,3 @@
-// 1px edge strips Safari tints its bars from
-
 import isCombat from './theme.js';
 
 // carry the background colour of the section (or footer) under each edge.
@@ -29,32 +27,49 @@ function colourOf(part) {
 
 const MEDIA = 'img, picture, video, canvas, svg';
 
+const SAMPLES = 9;
+
+function paintAt(part, x, y) {
+  const top = document.elementsFromPoint(x, y).find((el) => part.contains(el));
+  for (let node = top; node && part.contains(node); node = node.parentElement) {
+    if (node.matches(MEDIA)) return null;
+    const style = getComputedStyle(node);
+    if (style.backgroundImage !== 'none') return null;
+    if (isFilled(style.backgroundColor)) return style.backgroundColor;
+  }
+  return colourOf(part);
+}
+
+const matchesRow = (part, clientY, colour) => Array.from({ length: SAMPLES }, (_, i) => (
+  paintAt(part, (window.innerWidth * (i + 0.5)) / SAMPLES, clientY)
+)).every((paint) => paint === colour);
+
 // what the section shows at an edge (clientY): a picture or video there gives null (no strip,
 // so it can't draw a line across it)
-function edgeColourOf(part, clientY) {
+function edgeColourOf(part, clientY, wholeRow) {
   // Combat: full-width layers only, not inset buttons or dividers
   const wide = window.innerWidth * (isCombat() ? 0.98 : 0.9);
   const layers = document.elementsFromPoint(window.innerWidth / 2, clientY)
     .filter((el) => part.contains(el) && !el.matches(CONTROLS)
       && el.getBoundingClientRect().width >= wide);
   const layer = layers.find((el) => el.matches(MEDIA) || paintOf(el) !== '');
-  if (!layer) return colourOf(part);
-  return layer.matches(MEDIA) ? null : paintOf(layer);
+  let colour;
+  if (!layer) colour = colourOf(part);
+  else colour = layer.matches(MEDIA) ? null : paintOf(layer);
+  if (!colour || !wholeRow) return colour;
+  return matchesRow(part, clientY, colour) ? colour : null;
 }
 
 export default function initBarTint(main) {
   if (!CSS.supports('-webkit-touch-callout', 'none')) return;
   if (document.querySelector('[data-aue-resource]')) return;
-  const strips = ['top', 'bottom'].map((edge) => {
-    const strip = document.createElement('div');
-    strip.className = `bar-tint is-${edge}`;
-    strip.setAttribute('aria-hidden', 'true');
-    return strip;
-  });
+  const strip = document.createElement('div');
+  strip.className = 'bar-tint is-top';
+  strip.setAttribute('aria-hidden', 'true');
   // 100svh, the sections' height: innerHeight reaches behind the toolbar into the next section
   const screen = document.createElement('div');
   screen.style.cssText = 'position:absolute;top:0;height:100svh;visibility:hidden;pointer-events:none';
-  document.body.append(...strips, screen);
+  document.body.append(strip, screen);
 
   const tinted = {};
   // from the layout (offsetTop), so a Wave In cut doesn't switch the top bar early
@@ -68,7 +83,7 @@ export default function initBarTint(main) {
       const at = y + clientY;
       const part = parts.find((el) => el.offsetTop <= at && el.offsetTop + el.offsetHeight > at);
       if (!part) return;
-      const colour = edgeColourOf(part, clientY);
+      const colour = edgeColourOf(part, clientY, edge === 'top');
       if (colour === tinted[edge]) return;
       tinted[edge] = colour;
       if (colour) document.body.style.setProperty(`--bar-tint-${edge}`, colour);
@@ -79,11 +94,11 @@ export default function initBarTint(main) {
   // Combat: hidden during a snap move, as the colour lags behind and shows as a line
   if (isCombat()) {
     document.addEventListener('snap:start', () => {
-      strips.forEach((strip) => { strip.hidden = true; });
+      strip.hidden = true;
     });
     document.addEventListener('snap:end', () => {
       tint();
-      strips.forEach((strip) => { strip.hidden = false; });
+      strip.hidden = false;
     });
   }
   window.addEventListener('scroll', tint, { passive: true });

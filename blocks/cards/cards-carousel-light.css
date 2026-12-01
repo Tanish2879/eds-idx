@@ -31,6 +31,12 @@ main > .section.light.cards-container:has(.cards.carousel) {
     --cl-nav-gap: 34px;
   }
 
+  /* tablets: too narrow for the floater to sit between the brochure and the arrows, so the
+     controls row stays above it */
+  @media (600px <= width < 1200px) {
+    --cl-bottom: max(128px, var(--cl-nav-gap) + 48px + var(--floater-space, 0px) + 12px);
+  }
+
   > .default-content-wrapper.brochure {
     position: absolute;
     left: calc(var(--cl-gutter) + var(--cl-peek));

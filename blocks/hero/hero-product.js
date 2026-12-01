@@ -18,6 +18,7 @@ import {
 import { loadCSS } from '../../scripts/aem.js';
 import decorateReserve from '../../scripts/section-reserve.js';
 import { inEditor } from '../../scripts/utils/common.js';
+import { isProductPage, token } from '../../scripts/utils/datalayer.js';
 
 const isPictureLine = (el) => el?.tagName === 'P' && !!el.querySelector('img')
   && !el.textContent.trim();
@@ -96,6 +97,14 @@ function buildFilmCard(film, thumb, title, name, { moveInstrumentation, optimize
   button.setAttribute('aria-haspopup', 'dialog');
   const label = film.eyebrow || 'Watch the film';
   button.setAttribute('aria-label', title ? `${label}: ${title}` : label);
+  const filmName = token(title || label) || 'not-set';
+  button.dataset.cta = `hero:${token(label) || 'watch-the-film'}:watch`;
+  button.dataset.ctaText = label;
+  if (isProductPage()) {
+    Object.assign(button.dataset, {
+      contentType: 'video', contentCategory: 'brand-film', contentId: filmName,
+    });
+  }
   button.addEventListener('click', () => openFilm({
     src: film.src,
     poster,
@@ -103,6 +112,7 @@ function buildFilmCard(film, thumb, title, name, { moveInstrumentation, optimize
     title,
     body: film.copy ? [film.copy] : [],
     from: media,
+    analytics: { name: filmName },
   }, button));
 
   card.append(media, copy, button);

@@ -1604,6 +1604,21 @@ main > .section.hero-container {
             height: 12px;
             overflow: visible;
           }
+
+          /* touch screens: a 44px target on a backing that reads over bright footage */
+          @media (pointer: coarse) {
+            width: 44px;
+            height: 44px;
+            padding: 14px;
+            border-radius: 12px;
+            background-color: rgb(0 0 0 / 45%);
+            backdrop-filter: blur(8px);
+
+            svg {
+              width: 16px;
+              height: 16px;
+            }
+          }
         }
       }
 

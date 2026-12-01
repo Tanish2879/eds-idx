@@ -8,6 +8,11 @@ import {
 } from './dealer-data.js';
 
 const DEFAULT_PAGE_SIZE = 6;
+// the API's dealer type codes in words (placeholders dealerLocatorType{code} override them)
+const DEALER_TYPES = {
+  '1S2S': 'Sales & Service',
+  '3S': 'Sales, Service & Spare Parts',
+};
 const PARAMS = ['state', 'city', 'pincode'];
 const RESULTS_ID = 'dealer-results';
 
@@ -90,6 +95,12 @@ function closingLine(cell) {
   return el('div', { class: 'dl-closing' }, el('span', { text }), link);
 }
 
+/** A dealer type code ("1S+2S") in words, else the code itself. */
+function typeLabel(type, ph) {
+  const code = type.replace(/[^a-z0-9]/gi, '').toUpperCase();
+  return ph(`dealerLocatorType${code}`, DEALER_TYPES[code] || type);
+}
+
 /** One dealer card. */
 function card(dealer, number, ph) {
   const directionsLabel = fill(ph('dealerLocatorDirectionsTo', 'Directions to {0}'), dealer.name);
@@ -125,10 +136,10 @@ function card(dealer, number, ph) {
       { class: 'dl-card-top' },
       el('p', { class: 'dl-card-number', text: `${pad(number)} / ${ph('dealerLocatorDealer', 'Dealer')}` }),
     ),
-    // dealer type ("3S") via placeholder; an empty line keeps names aligned
+    // dealer type in words (typeLabel); an empty line keeps names aligned
     el('p', {
       class: 'dl-card-type',
-      text: dealer.type ? ph(`dealerLocatorType${dealer.type.replace(/[^a-z0-9]/gi, '')}`, dealer.type) : '\u00a0',
+      text: dealer.type ? typeLabel(dealer.type, ph) : '\u00a0',
       'aria-hidden': dealer.type ? null : 'true',
     }),
     el('h3', { class: 'dl-card-name' }, name),
@@ -401,8 +412,14 @@ export default async function decorate(block) {
       dealers.forEach((dealer) => { dealer.page = pages.get(keyOf(dealer.id)) || ''; });
       matches = dealers;
       renderResults(requestedPage, { scroll });
-    } catch {
+    } catch (error) {
       if (ticket !== searchTicket) return;
+      // "No dealers found" is an empty result, not a failed search
+      if (error?.notFound) {
+        matches = [];
+        renderResults(requestedPage, { scroll });
+        return;
+      }
       showError(() => apply(values, { scroll, fresh: true, page: requestedPage }));
     } finally {
       if (ticket === searchTicket) submit.disabled = selects.state.disabled;

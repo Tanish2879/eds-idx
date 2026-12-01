@@ -1,5 +1,5 @@
 import { getMetadata } from '../../scripts/aem.js';
-import { linkCta } from '../../scripts/utils/datalayer.js';
+import { linkCta, trackInteraction } from '../../scripts/utils/datalayer.js';
 import { findFragment } from '../../scripts/utils/hierarchy.js';
 
 // media query match that indicates mobile/tablet width
@@ -17,6 +17,59 @@ function blockBackgroundScroll(e) {
   const pill = e.target.closest?.('.nav .pill');
   if (pill && pill.scrollHeight > pill.clientHeight) return;
   if (e.cancelable) e.preventDefault();
+}
+
+// the bar's glass darkens over a light section: white text on 36% black over white is too faint
+const LIGHT = 0.6;
+const OVER_LIGHT = 'is-over-light';
+const SAMPLES = 5;
+const RECHECK_MS = 400;
+
+/** Relative luminance of an rgb()/rgba() colour, null when mostly see-through. */
+function luminance(colour) {
+  const parts = colour.match(/[\d.]+/g)?.map(Number);
+  if (!parts || parts.length < 3 || (parts[3] ?? 1) < 0.5) return null;
+  const [r, g, b] = parts.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Whether the page shows a light, plain colour at a point (a picture or video counts as dark). */
+function lightAt(x, y, header) {
+  const top = document.elementsFromPoint(x, y).find((el) => !header.contains(el));
+  for (let el = top; el && el !== document.documentElement; el = el.parentElement) {
+    if (el.matches('img, picture, video, canvas, svg, iframe')) return false;
+    const style = getComputedStyle(el);
+    if (style.backgroundImage !== 'none') return false;
+    const lum = luminance(style.backgroundColor);
+    if (lum !== null) return lum > LIGHT;
+  }
+  return false;
+}
+
+/** Marks the bar while most of what is under it is light. */
+function watchUnderneath(wrapper, nav) {
+  const header = wrapper.closest('header') || wrapper;
+  let frame = 0;
+  const check = () => {
+    frame = 0;
+    if (document.documentElement.classList.contains('is-nav-open')) return;
+    const r = nav.getBoundingClientRect();
+    if (!r.width) return;
+    const y = r.top + r.height / 2;
+    const xs = Array.from({ length: SAMPLES }, (_, i) => r.left + (r.width * (i + 0.5)) / SAMPLES);
+    const light = xs.filter((x) => lightAt(x, y, header)).length;
+    wrapper.classList.toggle(OVER_LIGHT, light > SAMPLES / 2);
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(check); };
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+  document.addEventListener('snap:end', schedule);
+  // sections that change in place (slides, animations) without a scroll
+  window.setInterval(() => { if (!document.hidden) schedule(); }, RECHECK_MS);
+  schedule();
 }
 
 function closeOnEscape(e) {
@@ -249,10 +302,15 @@ export default async function decorate(block) {
   hamburger.innerHTML = `<button type="button" class="hamburger-button" aria-controls="nav" aria-label="Open navigation">
       <span class="hamburger-icon"></span>
     </button>`;
-  hamburger.addEventListener('click', () => toggleMenu(nav, navSections));
+  hamburger.addEventListener('click', (e) => {
+    toggleMenu(nav, navSections);
+    const opened = nav.getAttribute('aria-expanded') === 'true';
+    trackInteraction(hamburger, opened ? 'menu-open' : 'menu-close', { value: 'main-menu' }, e);
+  });
   const menuButton = hamburger.querySelector('.hamburger-button');
   menuButton.dataset.cta = 'header:menu:view';
   menuButton.dataset.ctaText = 'Menu';
+  menuButton.dataset.ui = 'menu';
   // append after the pill so the mobile row reads: [ pill ] [ hamburger tile ]
   nav.append(hamburger);
   [logoLink, ...(navSections?.querySelectorAll('a') || []), ctaLink, menuButton]
@@ -270,4 +328,11 @@ export default async function decorate(block) {
   navWrapper.className = 'nav-wrapper';
   navWrapper.append(nav);
   block.append(navWrapper);
+  // a tap on the dimmed page behind the open menu closes it
+  navWrapper.addEventListener('click', (e) => {
+    if (e.target === navWrapper && nav.classList.contains('is-open') && !isDesktop.matches) {
+      toggleMenu(nav, navSections);
+    }
+  });
+  watchUnderneath(navWrapper, nav);
 }

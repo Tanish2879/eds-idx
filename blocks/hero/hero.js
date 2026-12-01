@@ -1,6 +1,6 @@
 import { createOptimizedPicture, decorateIcons, loadCSS } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
-import { linkCta } from '../../scripts/utils/datalayer.js';
+import { linkCta, trackInteraction } from '../../scripts/utils/datalayer.js';
 import decorateGlitch from '../../scripts/utils/glitch.js';
 import createScrollIndicator from '../../scripts/utils/scroll-indicator.js';
 import { setAudible, trackSettled } from '../../scripts/utils/sound-fade.js';
@@ -718,7 +718,12 @@ function wireCarousel(block, items, slides, thumbs, nav, fill, onShow, options =
     if (i === index) sync();
   }, true);
 
-  thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => {
+  thumbs.forEach((thumb, i) => thumb.addEventListener('click', (e) => {
+    if (i !== index) {
+      trackInteraction(thumb, 'carousel-select', {
+        value: `slide-${i + 1}`, index: i + 1, total: thumbs.length,
+      }, e);
+    }
     // a wrapping step says its way in data-direction; a plain pick compares positions
     const { direction } = thumb.dataset;
     delete thumb.dataset.direction;
@@ -958,6 +963,7 @@ function buildCarousel(block, bg, rows, firstScreen, globalText) {
     thumb.dataset.cta = `hero:slide-${i + 1}:view`;
     thumb.dataset.ctaPosition = String(i + 1);
     thumb.dataset.ctaText = `Show slide ${i + 1} of ${items.length}`;
+    thumb.dataset.ui = 'carousel-select';
     if (!i) thumb.setAttribute('aria-current', 'true');
     // a video without a thumbnail: its first frame, loaded after the page
     const still = media.desktop?.video || media.mobile?.video;

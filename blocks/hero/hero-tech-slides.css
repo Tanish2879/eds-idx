@@ -64,9 +64,24 @@ main > .section.hero-container .hero-wrapper .hero.tech-slides {
     }
   }
 
-  /* no bottom shade: the images carry their own */
+  /* no bottom shade over the block: the images carry their own */
   &::after {
     content: none;
+  }
+
+  /* a shade over the slides, under the copy: on a tablet's crop the bright chassis can sit
+     behind the white text (stacked layout: the lower half; side by side: the bottom) */
+  .bg.slides::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(to top, rgb(0 0 0 / 85%), rgb(0 0 0 / 70%) 35%, rgb(0 0 0 / 30%) 55%, transparent 70%);
+    pointer-events: none;
+
+    @media (width >= 900px) {
+      background: linear-gradient(to top, rgb(0 0 0 / 70%), rgb(0 0 0 / 40%) 30%, transparent 55%);
+    }
   }
 
   /* background slides: the new one sharpens in on top (blur 18px, 1.04x), the old one

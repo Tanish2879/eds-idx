@@ -628,6 +628,17 @@ body.combat .cards.carousel {
     --cc-nav-gap: 34px;
   }
 
+  /* phones and small tablets: the brochure line under the arrows stays above the floater */
+  @media (width < 768px) {
+    --cc-bottom: max(148px, var(--cc-nav-gap) + var(--cc-nav-h) + 44px + var(--floater-space, 0px) + 12px);
+  }
+
+  /* tablets: too narrow for the floater to sit between the brochure and the arrows, so the
+     arrows' row stays above it */
+  @media (768px <= width < 1200px) {
+    --cc-bottom: max(128px, var(--cc-nav-gap) + var(--cc-nav-h) + var(--floater-space, 0px) + 12px);
+  }
+
   &.is-rushing {
     --carousel-move: 0.45s;
   }
@@ -719,10 +730,12 @@ body.combat .cards.carousel .card-image {
   background-color: #1e1e1e;
   line-height: 0;
 
+  /* 1px past the clipped box on each side: while a card slides (fractional px) the GPU can draw
+     the photo and its box apart, and the dark backing showed through as a flickering line (Edge) */
   p,
   picture {
     position: absolute;
-    inset: 0;
+    inset: -1px;
     margin: 0;
   }
 }
@@ -791,8 +804,7 @@ body.combat .cards.carousel .carousel-track .card.is-active .card-body {
 }
 
 /* the tag: white caps on a black chip, as the prototype's .feat-card__tag */
-body.combat .cards.carousel .card-body > p:has(+ h2, + h3),
-body.combat .cards.carousel .card-body .prosemirror-editor:has(+ .prosemirror-editor :is(h2, h3)) p {
+body.combat .cards.carousel .card-body .cc-tag {
   align-self: flex-start;
   margin: 0;
   padding: 6px 10px 5px;
@@ -830,8 +842,7 @@ body.combat .cards.carousel .card-body :is(h2, h3) {
   }
 }
 
-body.combat .cards.carousel .card-body :is(h2, h3) + p:not(:has(> a:only-child)),
-body.combat .cards.carousel .card-body .prosemirror-editor:has(:is(h2, h3)) + .prosemirror-editor p:not(:has(> a:only-child)) {
+body.combat .cards.carousel .card-body .cc-copy {
   max-width: 340px;
   margin: 10px 0 0;
   font-size: 14px;
@@ -900,8 +911,7 @@ body.combat .cards.carousel .card-body .prosemirror-editor p > a:only-child:focu
     padding: 14px 12px 12px;
   }
 
-  body.combat .cards.carousel .card-body > p:has(+ h2, + h3),
-  body.combat .cards.carousel .card-body .prosemirror-editor:has(+ .prosemirror-editor :is(h2, h3)) p {
+  body.combat .cards.carousel .card-body .cc-tag {
     padding: 5px 8px 4px;
     font-size: 11px;
   }
@@ -911,8 +921,7 @@ body.combat .cards.carousel .card-body .prosemirror-editor p > a:only-child:focu
     font-size: 19px;
   }
 
-  body.combat .cards.carousel .card-body :is(h2, h3) + p:not(:has(> a:only-child)),
-  body.combat .cards.carousel .card-body .prosemirror-editor:has(:is(h2, h3)) + .prosemirror-editor p:not(:has(> a:only-child)) {
+  body.combat .cards.carousel .card-body .cc-copy {
     margin-top: 8px;
     font-size: 13px;
     line-height: 1.4;
@@ -942,8 +951,7 @@ body.combat .cards.carousel .card-body .prosemirror-editor p > a:only-child:focu
     font-size: 17px;
   }
 
-  body.combat .cards.carousel .card-body :is(h2, h3) + p:not(:has(> a:only-child)),
-  body.combat .cards.carousel .card-body .prosemirror-editor:has(:is(h2, h3)) + .prosemirror-editor p:not(:has(> a:only-child)) {
+  body.combat .cards.carousel .card-body .cc-copy {
     margin-top: 6px;
     font-size: 12px;
   }

@@ -87,6 +87,25 @@ export const BLOCK_TYPES = {
   video: 'media',
 };
 
+/* ---- Product pages: pagetype metadata "pdp" ---- */
+
+let productPage;
+
+export function isProductPage() {
+  if (productPage === undefined) {
+    const type = document.querySelector('meta[name="pagetype"]')?.content;
+    productPage = type?.trim().toLowerCase() === 'pdp';
+  }
+  return productPage;
+}
+
+/** The product values every push after pageView carries; a colour or trim pick updates them. */
+export const pdpProduct = { model: 'not-set', exteriorColour: 'not-set', interiorTrim: 'not-set' };
+
+export function setProduct(changes) {
+  Object.assign(pdpProduct, changes);
+}
+
 /**
  * Build the component object from the DOM rather than hardcoding. Matches a
  * real authored EDS block (.block) or, for page-level UI that isn't one (e.g.
@@ -95,14 +114,15 @@ export const BLOCK_TYPES = {
  * never the "block" class itself, which would wrongly pull it into EDS's
  * block-decoration/loading pipeline.
  * @param {Element} el an element inside the block
+ * @param {boolean} [byItem] report a repeated item's own position (default) or the section's
  * @returns {object|undefined}
  */
-export function componentOf(el) {
+export function componentOf(el, byItem = true) {
   const block = el.closest('.block, [data-component-name]');
   if (!block) return undefined;
   // Repeated items inside one block (social tiles, footer links) set their own
   // 1-based data-cta-position; the section index alone can't tell them apart.
-  const itemPosition = el.closest('[data-cta-position]')?.dataset.ctaPosition;
+  const itemPosition = byItem && el.closest('[data-cta-position]')?.dataset.ctaPosition;
   const heading = block.querySelector('h1, h2, h3, h4, h5, h6');
   return {
     name: block.dataset.componentName || block.dataset.blockName || block.classList[0] || null,
@@ -210,12 +230,16 @@ const VOCAB = {
     'stats-production', 'newsroom-hero', 'article-carousel', 'featured-blogs',
     'media-kit', 'content-listing', 'breadcrumb', 'article-toc',
     'related-articles', 'reach-us', 'body',
-    'cards', 'tabs', 'events', 'interactive-showcase', 'accordion', 'spec-table',
+    'cards', 'tabs', 'events', 'interactive-showcase', 'accordion', 'spec-table', 'reserve-band',
     'about-timeline', 'about-pillars'],
   action: ['notify-me', 'view', 'watch', 'follow', 'share', 'download',
     'submit', 'back', 'change-number', 'resend',
     'filter', 'email', 'call', 'directions', 'book', 'click'],
   type: ['navigation', 'action', 'external', 'download'],
+  ui: ['colour-select', 'trim-select', 'view-switch', 'hotspot-open', 'detail-next',
+    'detail-close', 'carousel-next', 'carousel-prev', 'carousel-select', 'feature-open',
+    'feature-next', 'feature-prev', 'feature-close', 'tab-select', 'faq-open', 'faq-close',
+    'media-unmute', 'media-mute', 'media-play', 'media-pause', 'menu-open', 'menu-close', 'section-view'],
 };
 
 /**
@@ -246,6 +270,13 @@ function validate(payload) {
     if (cta.type && !VOCAB.type.includes(cta.type)) {
       warn(`cta.type "${cta.type}" is not valid`);
     }
+  }
+
+  if (payload.ui) {
+    if (!VOCAB.ui.includes(payload.ui.action)) {
+      warn(`ui.action "${payload.ui.action}" is not in the agreed vocabulary`);
+    }
+    if (!payload.ui.value) warn('ui.value is empty');
   }
 
   if (payload.page?.pageName) {
@@ -282,10 +313,45 @@ function validate(payload) {
  */
 export function dataLayerPush(payload) {
   try {
-    if (!PROD_HOSTS.includes(window.location.hostname)) validate(payload);
+    const withProduct = isProductPage() && !('product' in payload)
+      && !['pageView', 'pageError'].includes(payload.event);
+    const data = withProduct ? { ...payload, product: { ...pdpProduct } } : payload;
+    if (!PROD_HOSTS.includes(window.location.hostname)) validate(data);
     window.adobeDataLayer = window.adobeDataLayer || [];
-    window.adobeDataLayer.push(payload);
+    window.adobeDataLayer.push(data);
   } catch {
     // Swallow deliberately — a tracking failure must never surface to the user.
   }
+}
+
+/**
+ * componentInteraction for a control that is not a CTA (marked data-ui, so ctaClick skips it).
+ * Product pages only, and not for clicks the page made itself (auto-advancing carousel).
+ */
+export function trackInteraction(el, action, {
+  value, previousValue = null, index = null, total = null,
+} = {}, event = null) {
+  if (!isProductPage() || (event && !event.isTrusted) || !el) return;
+  const number = (n) => (Number.isFinite(n) ? n : null);
+  dataLayerPush({
+    event: 'componentInteraction',
+    ui: {
+      action,
+      value: token(value) || 'not-set',
+      previousValue: previousValue === null || previousValue === undefined
+        ? null : token(previousValue) || 'not-set',
+      index: number(index),
+      total: number(total),
+    },
+    component: componentOf(el, false) || null,
+    interaction: interaction('componentInteraction'),
+  });
+}
+
+/** Returns whether the visitor has just clicked, pressed a key or swiped inside root. */
+export function userInput(root, ms = 600) {
+  let last = -Infinity;
+  const mark = (e) => { if (e.isTrusted) last = performance.now(); };
+  ['click', 'keydown', 'touchend'].forEach((type) => root.addEventListener(type, mark, true));
+  return () => performance.now() - last < ms;
 }

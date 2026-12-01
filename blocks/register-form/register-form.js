@@ -8,7 +8,7 @@ import { fetchPlaceholders } from '../../scripts/utils/common.js';
 import { markReferral } from '../../scripts/utils/referral.js';
 import { getAttribution } from '../../scripts/utils/attribution.js';
 import {
-  dataLayerPush, interaction, componentOf, key as dlKey, REGISTER_ID,
+  dataLayerPush, interaction, componentOf, key as dlKey, token, REGISTER_ID,
 } from '../../scripts/utils/datalayer.js';
 
 const OTP_LENGTH = 6;
@@ -394,17 +394,12 @@ export default async function decorate(block) {
     createEl(
       'div',
       { class: 'row' },
-      createEl('label', { class: 'sr', for: `${formId}-code` }, ph('registerFormCountryCode', 'Country code')),
-      createEl('input', {
-        class: 'input code',
-        id: `${formId}-code`,
-        name: 'code',
-        type: 'text',
-        value: DIAL_CODE,
-        readonly: true,
-        tabindex: '-1',
-        'aria-readonly': 'true',
-      }),
+      createEl(
+        'span',
+        { class: 'input code' },
+        createEl('span', { class: 'sr' }, `${ph('registerFormCountryCode', 'Country code')} `),
+        DIAL_CODE,
+      ),
       createEl('label', { class: 'sr', for: `${formId}-mobile` }, ph('registerFormMobileLabel', 'Mobile number')),
       createEl(
         'span',
@@ -1008,13 +1003,21 @@ export default async function decorate(block) {
     if (created.code !== 'LEAD_CREATED') {
       surface(created.code, { ...created.data, message: created.message });
       // no increment: it answers formSubmitAttempt and reports the same count
-      trackFieldError('confirm', 'submit', 'submit-server-error', {}, 'formSubmitFailure', false);
+      // the API's code as a value: LEAD_UPSTREAM_ERROR -> lead-upstream-error
+      const failure = token(String(created.code || '').replace(/_/g, '-')) || 'submit-server-error';
+      trackFieldError('confirm', 'submit', failure, {}, 'formSubmitFailure', false);
       return;
     }
 
     const [hashedEmail, hashedPhone] = await Promise.all([sha256Hex(email), sha256Hex(phone)]);
     track('leadSubmit', {
-      leadType: formName, leadStatus: 'submitted', hashedEmail, hashedPhone,
+      leadType: formName,
+      leadStatus: 'submitted',
+      leadId: token(created.data?.leadId) || 'not-set',
+      preferredDealer: token(block.dataset.leadDealer) || 'not-set',
+      city: token(block.dataset.leadCity) || 'not-set',
+      hashedEmail,
+      hashedPhone,
     }, false);
 
     if (redirectUrl) {

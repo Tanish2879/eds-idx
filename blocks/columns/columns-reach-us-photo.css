@@ -355,9 +355,20 @@ main > .section:has(.columns.reach-us.photo) {
     overflow: hidden;
   }
 
+  /* touch screens, under a No Snap section: the fold is as tall as the screen is right now, so
+     the page's end brings its top to the screen's top also with the toolbar hidden */
+  @media (pointer: coarse) {
+    html.snap-active .section.no-snap + &:has(> .reach-us-photo-footer) {
+      height: 100dvh;
+    }
+  }
+
   html.snap-active &.reach-us-photo-scrolls:has(> .reach-us-photo-footer):not(.reach-us-photo-arrival) {
     overflow: hidden auto;
-    overscroll-behavior: contain;
+
+    /* none, not contain: no rubber band on iOS, which on quick swipes pulled the footer up past
+       the end */
+    overscroll-behavior: none;
     scrollbar-width: none;
     clip-path: inset(0);
 
@@ -373,6 +384,11 @@ main > .section:has(.columns.reach-us.photo) {
       z-index: 0;
       transform: translateZ(0);
     }
+  }
+
+  /* still coming in (columns-reach-us-photo.js): the scroll waits for it */
+  html.snap-active &.reach-us-photo-scrolls.reach-us-photo-entering:has(> .reach-us-photo-footer) {
+    overflow: hidden;
   }
 
   /* the arrival (columns-reach-us-photo.js): state 0 (.reach-us-photo-arrival) shows the film

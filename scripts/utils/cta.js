@@ -10,13 +10,14 @@
 
 import {
   dataLayerPush, interaction, token, componentOf, linkCta, refineCta, FILE_RE,
+  isProductPage,
 } from './datalayer.js';
 import ctaLocationOf from './cta-metadata.js';
 
 let registered = false;
 
 // public toll-free numbers (1800 / 1860, optional +91): the only tel: allowed in nextPage
-const TOLL_FREE = /^(?:91)?(?:1800|1860)d{6,7}$/;
+const TOLL_FREE = /^(?:91)?(?:1800|1860)\d{6,7}$/;
 
 /**
  * Readable text for cta.text. el.textContent alone runs sibling elements
@@ -54,8 +55,9 @@ function linkedContentOf(el) {
     type: el.dataset.contentType,
     category: el.dataset.contentCategory,
     id: el.dataset.contentId,
-    listPosition: Number(el.dataset.listPosition),
   };
+  // article lists only (a brochure or film has no list)
+  if (el.dataset.listPosition) linkedContent.listPosition = Number(el.dataset.listPosition);
   if (el.dataset.contentDate) linkedContent.publishDate = el.dataset.contentDate;
   if (el.dataset.listFilter) linkedContent.listFilter = el.dataset.listFilter;
   return linkedContent;
@@ -78,6 +80,8 @@ export default function initCtaTracking() {
       }
     }
     if (!el.dataset.cta) return;
+    // product pages: data-ui controls push componentInteraction instead (one push per action)
+    if (isProductPage() && el.hasAttribute('data-ui')) return;
 
     // Do NOT name a variable `location` — it shadows window.location.
     const [rawLocation, rawInterest, rawAction] = el.dataset.cta.split(':');

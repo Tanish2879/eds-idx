@@ -25,7 +25,7 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   --rf-muted: rgb(255 255 255 / 60%);
   --rf-faint: rgb(255 255 255 / 30%);
   --rf-field-bg: rgb(255 255 255 / 10%);
-  --rf-note: rgb(186 186 186 / 50%);
+  --rf-note: rgb(255 255 255 / 60%);
   --rf-error: #ff4f69;
   --rf-error-text: #fa6363;
   --rf-error-bg: rgb(255 0 38 / 10%);
@@ -66,8 +66,11 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 
 /* ---------------- media column ---------------- */
 .reserve-flow .reserve-flow-media {
+  --rf-car-drop: 28px;
+  --rf-car-lift: 24px;
+
   position: relative;
-  height: 302px;
+  height: calc(302px + var(--rf-car-drop) + var(--rf-car-lift));
   overflow: hidden;
   background: #d9d9d9;
 }
@@ -76,6 +79,7 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   position: absolute;
   inset: 0;
   opacity: 0;
+  background: linear-gradient(var(--rf-car-sky, #e0e0e0) 50%, var(--rf-car-floor, #d9d9d9) 50%);
 
   /* the car crossfades to the chosen exterior colour */
   transition: opacity 0.6s var(--rf-ease-soft);
@@ -86,10 +90,14 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 }
 
 .reserve-flow .reserve-flow-car img {
+  position: absolute;
+  top: var(--rf-car-drop);
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--rf-car-drop) - var(--rf-car-lift));
   object-fit: cover;
   object-position: 50% 62%;
+  mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
 
 .reserve-flow .reserve-flow-price {
@@ -230,7 +238,7 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 .reserve-flow input[type="text"],
 .reserve-flow input[type="tel"],
 .reserve-flow input[type="email"],
-.reserve-flow input.reserve-flow-code,
+.reserve-flow .reserve-flow-code,
 .reserve-flow .reserve-flow-select {
   box-sizing: border-box;
   width: 100%;
@@ -270,9 +278,12 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%);
 }
 
-.reserve-flow input.reserve-flow-code {
+.reserve-flow .reserve-flow-code {
+  display: flex;
   flex: 0 0 68px;
+  align-items: center;
   color: var(--rf-faint);
+  user-select: none;
   pointer-events: none;
 }
 
@@ -302,6 +313,10 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   font-size: 12px;
   line-height: 16px;
   letter-spacing: 0.01em;
+}
+
+/* only the box and the words tick it (reserve-flow.js), not the empty space after them */
+.reserve-flow .reserve-flow-consent :is(input, .reserve-flow-check, .reserve-flow-consent-words) {
   cursor: pointer;
 }
 
@@ -359,6 +374,24 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* the hidden field behind Get OTP that keeps the phone keyboard open (16px: no iOS zoom) */
+.reserve-flow .reserve-flow-form .reserve-flow-actions {
+  position: relative;
+}
+
+.reserve-flow input.reserve-flow-keyhold {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
 }
 
 .reserve-flow .reserve-flow-btn {
@@ -436,7 +469,21 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   background: none;
   color: #fff;
   font: inherit;
+
+  /* underlined: a tap on it changes the number (and unlocks the details) */
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* the details while a code is out: shown, not editable (the number above the boxes unlocks) */
+.reserve-flow .reserve-flow-form.is-locked :is(.reserve-flow-fields, .reserve-flow-consent) {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.reserve-flow .reserve-flow-form.is-locked .reserve-flow-fields input:focus {
+  box-shadow: none;
 }
 
 .reserve-flow .reserve-flow-otp-number:hover,
@@ -627,20 +674,26 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   height: 28px;
   margin: 0;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 20%);
+
+  /* a two-tone rim, so every colour shows on any background: light outside (black on a dark
+     page), a faint dark line inside (white on a light page) */
+  border: 1px solid color-mix(in srgb, var(--rf-text) 38%, transparent);
   border-radius: 50%;
   background: var(--swatch-1);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
   cursor: pointer;
-  transition: box-shadow 0.15s ease;
-  transition: transform 0.25s var(--rf-ease-out), border-color 0.25s var(--rf-ease-out);
+  transition: transform 0.25s var(--rf-ease-out), outline-color 0.25s var(--rf-ease-out);
 }
 
 .reserve-flow .reserve-flow-swatch.is-split {
   background: linear-gradient(135deg, var(--swatch-1) 50%, var(--swatch-2) 50%);
 }
 
+/* selected: a ring a little outside the circle, the page between them, so it shows whatever the
+   colour (white on white included) */
 .reserve-flow .reserve-flow-swatch[aria-checked="true"] {
-  border: 2px solid #fff;
+  outline: 1.5px solid var(--rf-text);
+  outline-offset: 2.5px;
 }
 
 .reserve-flow .reserve-flow-swatch:hover {
@@ -648,8 +701,8 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 }
 
 .reserve-flow .reserve-flow-swatch:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
+  outline: 2px solid var(--rf-text);
+  outline-offset: 4px;
 }
 
 .reserve-flow .reserve-flow-location {
@@ -727,12 +780,22 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   top: calc(var(--rf-field-height) + 4px);
   left: 0;
   right: 0;
+  box-sizing: border-box;
+  max-height: 320px;
   margin: 0;
   padding: 6px;
   border-radius: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: #212121;
   box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
   list-style: none;
+  scrollbar-width: thin;
+}
+
+.reserve-flow .reserve-flow-listbox.is-above {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .reserve-flow .reserve-flow-listbox:focus {
@@ -816,6 +879,10 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 
 /* ---------------- reserved ---------------- */
 .reserve-flow .reserve-flow-reserved {
+  /* phones shorter than the design (815): the gaps, the band and the car scale down together so
+     the word, the car and the text fit one screen; the word and the text keep their size */
+  --rf-k: clamp(0.5, tan(atan2(100svh - 262px, 582px)), 1);
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -829,10 +896,10 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 
 .reserve-flow .reserve-flow-reserved-bg {
   position: absolute;
-  top: 69px;
+  top: calc(69px * var(--rf-k));
   left: 0;
   right: 0;
-  height: 458px;
+  height: calc(458px * var(--rf-k));
 }
 
 .reserve-flow .reserve-flow-reserved-bg img {
@@ -847,7 +914,7 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   flex-direction: column;
   align-items: center;
   width: 100%;
-  padding-top: 176px;
+  padding-top: calc(176px * var(--rf-k));
   font-size: 48px;
 }
 
@@ -870,10 +937,14 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   margin-top: 0.75em;
 }
 
+/* the car keeps its proportions, up to the height the screen has room for */
 .reserve-flow .reserve-flow-reserved-car img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
+  max-height: calc(232px * var(--rf-k));
+  margin-inline: auto;
 }
 
 .reserve-flow .reserve-flow-reserved-text {
@@ -882,8 +953,11 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   flex-direction: column;
   gap: 12px;
   max-width: 444px;
-  margin-top: 174px;
+  margin-top: calc(174px * var(--rf-k));
   padding: 0 20px;
+
+  /* a long name or email breaks onto the next line instead of running off the screen */
+  overflow-wrap: anywhere;
 }
 
 .reserve-flow .reserve-flow-reserved h3 {
@@ -901,6 +975,13 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 
 .reserve-flow .reserve-flow-highlight {
   color: #e6e6e6;
+}
+
+/* phones, payment pending and failed: the car drops further, its roof below the header */
+@media (width < 900px) {
+  .reserve-flow:is([data-step="pending"], [data-step="failed"]) .reserve-flow-media {
+    --rf-car-drop: calc(var(--nav-offset, 91px) - 32px);
+  }
 }
 
 /* ================= tablet / desktop ================= */
@@ -926,6 +1007,9 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   }
 
   .reserve-flow .reserve-flow-media {
+    --rf-car-drop: 0px;
+    --rf-car-lift: 0px;
+
     position: sticky;
     top: 0;
     height: 100dvh;
@@ -934,6 +1018,7 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 
   .reserve-flow .reserve-flow-car img {
     object-position: 50% 50%;
+    mask-image: none;
   }
 
   .reserve-flow .reserve-flow-price {
@@ -1043,7 +1128,7 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
     flex-direction: row;
   }
 
-  .reserve-flow input.reserve-flow-code {
+  .reserve-flow .reserve-flow-code {
     flex-basis: 56px;
   }
 
@@ -1098,10 +1183,9 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
     display: none;
   }
 
-  /* status: vertically centred in the column */
+  /* status: vertically centred in the column, below the floating header */
   .reserve-flow .reserve-flow-panel:has(.reserve-flow-status:not([hidden])) {
     justify-content: center;
-    padding-top: 0;
   }
 
   .reserve-flow .reserve-flow-status .reserve-flow-head {
@@ -1114,10 +1198,16 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
 
   /* reserved: full-bleed across both columns */
   .reserve-flow .reserve-flow-reserved {
+    /* the word scales with the screen's height too on short windows */
+    --rf-word: min(13vw, 168px, 20svh);
+
+    box-sizing: border-box;
     grid-column: 1 / -1;
     justify-content: center;
     min-height: 100dvh;
-    padding: 0 0 48px;
+
+    /* below the floating header */
+    padding: var(--nav-offset, 78px) 0 48px;
   }
 
   .reserve-flow .reserve-flow-reserved-bg {
@@ -1126,8 +1216,8 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   }
 
   .reserve-flow .reserve-flow-reserved-hero {
-    padding-top: 40px;
-    font-size: min(13vw, 168px);
+    padding-top: 16px;
+    font-size: var(--rf-word);
   }
 
   .reserve-flow .reserve-flow-reserved h2 {
@@ -1138,6 +1228,12 @@ main > .section:is(.reserve-flow-container, .reserve-status-container) > :is(.re
   .reserve-flow .reserve-flow-reserved-car {
     width: 75%;
     margin-top: -0.3em;
+  }
+
+  /* what the header, the word, the text and the gaps leave of the screen (the text at up to
+     three lines) */
+  .reserve-flow .reserve-flow-reserved-car img {
+    max-height: calc(100svh - var(--nav-offset, 78px) - 0.9 * var(--rf-word) - 210px);
   }
 
   .reserve-flow .reserve-flow-reserved-text {
@@ -1181,6 +1277,61 @@ body:has([data-aue-resource]) main > .section:is(.reserve-flow-container, .reser
 .reserve-flow .reserve-flow-reference strong {
   font-weight: 600;
   letter-spacing: 0.06em;
+}
+
+/* copies the booking reference; a tick (and "Copied") for a moment after */
+.reserve-flow .reserve-flow-copy {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -8px 0 -8px 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    background-color: currentcolor;
+    mask: url('../../icons/copy.svg') center / contain no-repeat;
+  }
+
+  &.is-copied::before {
+    mask-image: url('../../icons/check.svg');
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: rgb(255 255 255 / 10%);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: 1px;
+  }
+
+  @media (pointer: coarse) {
+    width: 44px;
+    height: 44px;
+    margin-block: -14px;
+  }
+}
+
+/* "Copied", for screen readers: the tick shows it */
+.reserve-flow .reserve-flow-copied {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Universal Editor: the block's items (Reserve Content / Reserve Option), to select, edit, move and add */

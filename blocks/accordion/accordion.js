@@ -1,5 +1,7 @@
 import { moveInstrumentation } from '../../scripts/scripts.js';
-import { linkCta, token, tagComponent } from '../../scripts/utils/datalayer.js';
+import {
+  linkCta, token, tagComponent, trackInteraction,
+} from '../../scripts/utils/datalayer.js';
 
 /*
  * Accordion: one Accordion Item per row, [title] [content]. Each item is a <details>, numbered
@@ -86,6 +88,7 @@ function buildItem(row, i) {
   summary.dataset.cta = `accordion:${token(asked) || `question-${i + 1}`}:view`;
   summary.dataset.ctaPosition = String(i + 1);
   summary.dataset.ctaText = asked;
+  summary.dataset.ui = 'faq';
 
   const details = document.createElement('details');
   details.className = 'accordion-item';
@@ -94,7 +97,12 @@ function buildItem(row, i) {
 
   // closed with a click, the question takes the closed colour at once, though the pointer is
   // still on it (accordion.css darkens hovered questions); hover works again once it leaves
-  summary.addEventListener('click', () => {
+  summary.addEventListener('click', (e) => {
+    const opening = !details.open || details.classList.contains('is-closing');
+    const all = [...(details.parentElement?.querySelectorAll(':scope > details') || [details])];
+    trackInteraction(summary, opening ? 'faq-open' : 'faq-close', {
+      value: asked || `question-${i + 1}`, index: all.indexOf(details) + 1, total: all.length,
+    }, e);
     summary.classList.toggle('is-hover-off', details.open && !details.classList.contains('is-closing'));
   });
   summary.addEventListener('pointerleave', () => summary.classList.remove('is-hover-off'));

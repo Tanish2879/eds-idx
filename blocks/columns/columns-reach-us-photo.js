@@ -1,32 +1,5 @@
-/*
- * Columns "Reach Us (Photo)" style (Style value "reach-us photo"), loaded by columns.js only
- * when the block has both classes, after the Reach Us layout (columns-reach-us.js). The
- * section keeps Reach Us's layout (Title + divider, the 3 × 2 grid, the Text below) and gets a
- * dark photo backdrop instead of the teal gradient:
- *   the backdrop is the one cell holding only an Image (e.g. the empty first cell of the
- *   second row), optionally with a link to an MP4 file in its own paragraph: a muted film
- *   over the image, which stays its poster (no film under reduced motion, Save-Data or in
- *   Universal Editor). The film (the garage lights switching on) plays once and holds its
- *   last frame.
- * The cell stays where it is authored (so Universal Editor still edits it); CSS lays it
- * across the whole section (columns-reach-us-photo.css).
- *
- * Arrival, as the dealer prototype's "Visit" panel (#garage, desktop and mobile designs; with
- * the section snap only): coming down into the section, the film plays sharp from its first
- * frame with the content hidden and a hint at the bottom ("Keep scrolling"; on phones "Scroll
- * to turn the lights on") (state 0). The next scroll or swipe down doesn't move the page: it
- * blurs and shades the photo, draws the rule and brings the title and groups in (state 1).
- * Scrolling up reverses it; a further scroll moves on. Coming back up from below, or jumping in
- * from further away (a menu link), shows state 1. Reduced motion, Universal Editor and pages
- * without the snap always show state 1; the CSS only hides anything in state 0 without
- * reduced motion.
- *
- * The Dealer footer in the fold (footer.js, when the page ends on this section): its block sits
- * in the section's .reach-us-photo-footer, and its parts marked .reach-us-photo-item come in
- * after the groups. The fold then ends the page (a scroll down in state 1 goes nowhere), and with
- * the snap it stays one screen: content taller than that (phones) scrolls inside it in state 1
- * (.reach-us-photo-scrolls, columns-reach-us-photo.css), the snap leaving those gestures to it.
- */
+/* Columns "reach-us photo": a photo (and optional film) backdrop behind Reach Us, with a two-step
+   arrival (lights off, then on) under the section snap; the Dealer footer can sit in the fold. */
 
 import { VIDEO_RE, createLoopVideo, playWhileVisible } from '../../scripts/utils/film.js';
 import { inEditor } from '../../scripts/utils/common.js';
@@ -34,11 +7,14 @@ import { inEditor } from '../../scripts/utils/common.js';
 const ARRIVAL = 'reach-us-photo-arrival'; // state 0, on the section
 const INSTANT = 'reach-us-photo-instant'; // a state change without its transitions
 const SCROLLS = 'reach-us-photo-scrolls'; // its content is taller than the fold
+const ENTERING = 'reach-us-photo-entering'; // its content is still coming in: no scroll yet
 const AFTER_HEADING = 'reach-us-photo-after-heading';
 const LATER_LINE = 'reach-us-photo-later-line';
 // how long a step holds further gestures (the prototype's page glide is 0.9s; back is 1.8x)
 const BUSY_IN_MS = 900;
 const BUSY_OUT_MS = 500;
+// content taller than the fold stays put until it has all come in (CSS timings)
+const ENTER_MS = 1600;
 // a film still playing when the content comes in catches up to its lit frame this fast
 const CATCH_UP_S = 0.35;
 
@@ -96,6 +72,7 @@ function wireArrival(block, cell, video) {
   });
 
   let busyUntil = 0;
+  let entering = 0;
   const isArrival = () => section.classList.contains(ARRIVAL);
 
   // parts added to the section later and marked .reach-us-photo-item (the Dealer footer,
@@ -136,13 +113,19 @@ function wireArrival(block, cell, video) {
     if (arrival) section.scrollTop = 0;
     // hidden content can't be reached while hidden (visibility does it too, this is for AT)
     items.forEach((el) => { el.inert = arrival; });
+    // a quick second swipe would scroll the footer up while it is still coming in
+    const hold = !arrival && !instant && section.classList.contains(SCROLLS);
+    clearTimeout(entering);
+    section.classList.toggle(ENTERING, hold);
+    if (hold) entering = setTimeout(() => section.classList.remove(ENTERING), ENTER_MS);
     if (instant) {
       busyUntil = 0;
       // the new state's styles are applied (a forced style flush) before the transitions return
       section.getBoundingClientRect();
       section.classList.remove(INSTANT);
     } else {
-      busyUntil = performance.now() + (arrival ? BUSY_OUT_MS : BUSY_IN_MS);
+      const inMs = hold ? ENTER_MS : BUSY_IN_MS;
+      busyUntil = performance.now() + (arrival ? BUSY_OUT_MS : inMs);
     }
   };
 

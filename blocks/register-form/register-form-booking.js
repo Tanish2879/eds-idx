@@ -213,6 +213,8 @@ export default function decorateBooking(block, {
     getPageDealer().then((dealer) => {
       if (!dealer) return;
       apiDealer = dealer;
+      block.dataset.leadDealer = dealer.name || '';
+      block.dataset.leadCity = dealer.city || '';
       // the API dealer's own point only; never the authored one with the API's address
       if (dealer.point) block.dataset.mapPoint = dealer.point;
       else delete block.dataset.mapPoint;
@@ -259,15 +261,6 @@ export default function decorateBooking(block, {
   // desktop: a scroll over the details stays there, at their ends too, rather than moving
   // the page to the next section (scripts/section-snap)
   scrollBox.dataset.snapContain = '';
-  // the fade over the details' foot goes once they're scrolled to the end (or don't scroll),
-  // so their last line isn't left under it
-  const markEnd = () => {
-    const end = scrollBox.scrollTop + scrollBox.clientHeight >= scrollBox.scrollHeight - 1;
-    fieldsActions.classList.toggle('is-details-end', end);
-  };
-  scrollBox.addEventListener('scroll', markEnd, { passive: true });
-  new ResizeObserver(markEnd).observe(scrollBox);
-  details.forEach((el) => new ResizeObserver(markEnd).observe(el));
 
   // phones: the Find Us card goes under Continue (the details, Continue, then the card);
   // desktop keeps it beside the form (first in the block, where register-form.js put it)

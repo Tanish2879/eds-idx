@@ -384,19 +384,29 @@ export default async function initSectionSnap(main) {
     };
 
     let lastWheelAt = -Infinity;
+    // a trackpad swipe can open on deltas too small to leave an edge: its first larger one
+    // still counts as the new gesture
+    const OPENING_MAX = 2; // px
+    let anyWheelAt = -Infinity; // any wheel event, in a runway or not
+    let opening = false; // after a pause, only such small deltas so far
     window.addEventListener('wheel', (e) => {
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const now = performance.now();
+      // tracked outside the runway too, so the momentum of the swipe into one isn't "new"
+      if (now - anyWheelAt > QUIET_MS) opening = true;
+      anyWheelAt = now;
+      const opened = opening && Math.abs(delta) > OPENING_MAX;
+      if (opened) opening = false;
       if (!inRunway || animating || e.ctrlKey || navOpen()) return;
       const section = stopElement(runwayIndex);
       const top = runwayTop(section);
       const end = runwayEnd(section);
-      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      const now = performance.now();
       // a new gesture: after a pause, or the speed rising again; in a FAQ section also a
       // separate mouse wheel notch (with accordion.js, so scrolling on doesn't leave it stuck)
       const gap = now - lastWheelAt;
       const notch = gap > NOTCH_GAP_MS && Math.abs(delta) >= NOTCH_MIN
         && !!section.matches?.('.faq-columns, .faq-center');
-      const fresh = gap > QUIET_MS || swipeRose() || notch;
+      const fresh = gap > QUIET_MS || opened || swipeRose() || notch;
       lastWheelAt = now;
       const from = targetY ?? window.scrollY;
       const next = from + delta;
@@ -946,7 +956,9 @@ export default async function initSectionSnap(main) {
       }
     });
     if (wall !== null) return wall;
-    return noSnapVisible.size ? direction * Infinity : null;
+    // no stop that way: also from a stop at the zone's edge (a last section under No Snap ones),
+    // or the swipe back into the zone would scroll nothing
+    return noSnapVisible.size || boundaryFree(direction) ? direction * Infinity : null;
   };
   const within = (value, min, max) => Math.min(max, Math.max(min, value));
   // momentum here: slower and shorter than the browser's

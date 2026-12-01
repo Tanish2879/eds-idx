@@ -22,6 +22,8 @@ const FIELD = ':has(> :is(input, select, textarea))';
 // blocks that keep room for the header themselves (cards.css: the Combat carousel; the reserve
 // journey and its status page, whose header floats over the car by design)
 const OWN_ROOM = 'body.combat .cards.carousel, .reserve-flow, .reserve-status';
+// sections whose own reveal fades parts in and out (spec-table-showcase.js): only what shows counts
+const SELF_FADING = '.specs-scrub';
 // gap kept between the header and the text, in px
 const GAP = 12;
 // as the header's own slide (header-hide.css)
@@ -81,9 +83,18 @@ function contentBlocks(section) {
     return null;
   };
   const backdrop = (el) => (startsMove(el) ? fillsAll(el, section) : fills(el, section));
+  // faded out by the section's reveal (it never goes to exactly 0): neither moved nor in the way
+  const selfFading = section.matches(SELF_FADING);
+  const faded = (el) => {
+    for (let e = el; e && e !== section; e = e.parentElement) {
+      if (parseFloat(style(e).opacity) < 0.05) return true;
+    }
+    return false;
+  };
   const boxes = [...section.querySelectorAll('*')].filter((el) => {
     if (!(el instanceof HTMLElement) || !el.offsetHeight || !el.offsetWidth) return false;
     if (el.closest(OWN_ROOM)) return false;
+    if (selfFading && faded(el)) return false;
     const surface = hasSurface(style(el));
     // a form field (the box around a control) moves as one with its control: a field box left
     // behind would sit over the moved control and take its taps

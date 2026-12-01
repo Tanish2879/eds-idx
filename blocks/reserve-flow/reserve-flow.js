@@ -5,15 +5,26 @@ import {
   isTransactionId,
 } from './reserve-payment.js';
 import {
-  dropIn, drawer, glitchButtons, intro, leave, reservedIn, reveal, shake,
+  dropIn, drawer, glitchButtons, intro, leave, reduced, reservedIn, reveal, shake,
 } from './reserve-motion.js';
 import { callApi, captchaLoader, captchaRequired } from '../../scripts/utils/web-api.js';
 import { getAttribution } from '../../scripts/utils/attribution.js';
 import { getDealers } from '../dealer-locator/dealer-data.js';
+import { fetchPlaceholders } from '../../scripts/utils/common.js';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
+const LIST_GAP = 4;
+const LIST_EDGE = 12;
+const LIST_MIN = 160;
+const LIST_MAX = 320;
 const STORAGE_KEY = 'jsw-reserve-order';
+// a verification is kept for Try again until this long before the service lets it expire
+const TOKEN_MARGIN_MS = 30 * 1000;
+// the default showroom's option in the list (it has no dealer code)
+const DEFAULT_DEALER_ID = 'default-showroom';
+// demo mode: this pincode finds no dealership (the default showroom is offered)
+const DEMO_NO_DEALERS = '999999';
 const ITEM_IDS = ['reserve-flow-content', 'reserve-flow-option'];
 
 // the editor list's labels for the Content For values (_reserve-flow.json)
@@ -146,7 +157,7 @@ const demoOtp = {
 /** Demo mode: dealers near a pincode. */
 async function demoDealers(pincode) {
   await new Promise((r) => { setTimeout(r, 300); });
-  if (!PINCODE_RE.test(pincode)) return null;
+  if (!PINCODE_RE.test(pincode) || pincode === DEMO_NO_DEALERS) return null;
   return {
     city: 'Delhi',
     total: 3,
@@ -170,7 +181,58 @@ async function findDealers(pincode, demo) {
     const dealers = await getDealers({ pincode });
     return dealers.length ? { city: dealers[0].city, total: dealers.length, dealers } : null;
   } catch (e) {
-    return { error: true };
+    // "No dealers found" is an answer (none near this pincode), not a failed lookup
+    return e.notFound ? null : { error: true };
+  }
+}
+
+/**
+ * The showroom offered when a pincode has no dealership: placeholder defaultDealerShowroom, its
+ * name (a "Name | code" or JSON value gives the name). Shown only: the booking goes without a
+ * dealer, so no code is needed. Null without a name.
+ */
+function parseDefaultDealer(value) {
+  const text = String(value || '').trim();
+  if (!text) return null;
+  let name = '';
+  if (text.startsWith('{')) {
+    try {
+      name = String(JSON.parse(text).name || '').trim();
+    } catch (e) {
+      return null;
+    }
+  } else {
+    [name = ''] = text.split(/\s*[|\n]\s*/);
+  }
+  return name ? {
+    id: DEFAULT_DEALER_ID, name, area: '', isDefault: true,
+  } : null;
+}
+
+// how long "Copied" shows after the booking reference is copied
+const COPIED_MS = 2000;
+
+/** Copies text to the clipboard; resolves whether it worked. */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    // older browsers, or no clipboard permission: a selected, hidden field and the copy command
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.append(field);
+    field.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (err) {
+      ok = false;
+    }
+    field.remove();
+    return ok;
   }
 }
 
@@ -196,6 +258,29 @@ const el = (tag, attrs = {}, ...children) => {
 
 const cellText = (cell) => (cell ? cell.textContent.trim() : '');
 
+function edgeColourOf(img, edge) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const rows = Math.max(1, img.naturalHeight * 0.02);
+    const y = edge === 'bottom' ? img.naturalHeight - rows : 0;
+    ctx.drawImage(img, 0, y, img.naturalWidth, rows, 0, 0, 16, 1);
+    const { data } = ctx.getImageData(0, 0, 16, 1);
+    const sum = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      sum[0] += data[i];
+      sum[1] += data[i + 1];
+      sum[2] += data[i + 2];
+    }
+    const [r, g, b] = sum.map((v) => Math.round(v / 16));
+    return `rgb(${r} ${g} ${b})`;
+  } catch (e) {
+    return '';
+  }
+}
+
 /** Copies of a node's children (authored content is cloned as nodes, never parsed as HTML). */
 const cloneKids = (node) => (node ? [...node.childNodes].map((n) => n.cloneNode(true)) : []);
 
@@ -220,6 +305,23 @@ const saveOrder = (order) => {
 const clearOrder = () => {
   try {
     sessionStorage.removeItem(STORAGE_KEY);
+  } catch (e) { /* storage unavailable */ }
+};
+
+// the Reserved screen's name and email, kept for a reload of that booking (this tab only)
+const RESERVED_KEY = 'jsw-reserve-reserved';
+const readReserved = (transactionId) => {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(RESERVED_KEY)) || {};
+    return kept.transactionId === transactionId ? kept : {};
+  } catch (e) {
+    return {};
+  }
+};
+const saveReserved = ({ transactionId, firstName, email }) => {
+  if (!firstName && !email) return;
+  try {
+    sessionStorage.setItem(RESERVED_KEY, JSON.stringify({ transactionId, firstName, email }));
   } catch (e) { /* storage unavailable */ }
 };
 
@@ -402,13 +504,60 @@ export default function decorate(block) {
     pic.classList.add('reserve-flow-car');
     pictures.set(img.src, pic);
     media.append(pic);
+    const shown = pic.querySelector('img');
+    const sample = () => {
+      const sky = edgeColourOf(shown, 'top');
+      const floor = edgeColourOf(shown, 'bottom');
+      if (sky) pic.style.setProperty('--rf-car-sky', sky);
+      if (floor) pic.style.setProperty('--rf-car-floor', floor);
+    };
+    if (shown.complete && shown.naturalWidth) sample();
+    else shown.addEventListener('load', sample, { once: true });
   };
   addPicture(defaultImg, true);
   options.exterior.forEach((o) => addPicture(o.img, false));
-  const showCar = (src) => {
-    if (!src || !pictures.has(src)) return;
+  const broken = new Set();
+  // a car that failed to load or was dropped (iOS) is fetched again before it shows
+  const ensureCar = (pic) => {
+    const img = pic.querySelector('img');
+    if (!img) return;
+    img.loading = 'eager';
+    if (img.complete && !img.naturalWidth) img.src = img.getAttribute('src');
+    else if (img.complete && img.decode) img.decode().catch(() => {});
+  };
+  const activate = (src) => {
     pictures.forEach((pic, key) => pic.classList.toggle('is-active', key === src));
   };
+  // a car that can't load never leaves an empty frame: the car on show (or one that loads) stays
+  const fallbackCar = () => {
+    const current = [...pictures].find(([k, p]) => p.classList.contains('is-active') && !broken.has(k));
+    if (current) return current[0];
+    const ok = [...pictures].find(([k, p]) => !broken.has(k) && p.querySelector('img')?.naturalWidth);
+    return ok && ok[0];
+  };
+  let wantedCar = null;
+  const showCar = (src) => {
+    if (!src || !pictures.has(src)) return;
+    wantedCar = src;
+    ensureCar(pictures.get(src));
+    const other = broken.has(src) && fallbackCar();
+    activate(other || src);
+  };
+  pictures.forEach((pic, key) => {
+    const img = pic.querySelector('img');
+    img?.addEventListener('error', () => {
+      broken.add(key);
+      if (!pic.classList.contains('is-active')) return;
+      const other = fallbackCar();
+      if (other) activate(other);
+    });
+    // a retried car that loads takes its place again; any car beats an empty frame
+    img?.addEventListener('load', () => {
+      const retried = broken.delete(key);
+      const active = [...pictures].find(([, p]) => p.classList.contains('is-active'));
+      if ((retried && wantedCar === key) || (active && broken.has(active[0]))) activate(key);
+    });
+  });
   showCar(defaultImg ? defaultImg.src : [...pictures.keys()][0]);
 
   const priceLabel = cellText(priceLabelCell);
@@ -452,16 +601,21 @@ export default function decorate(block) {
   details.body.forEach((p) => { p.classList.add('reserve-flow-intro'); detailsHead.append(p); });
 
   // a checkbox and, right after it, the message it shows when it's required and unticked
-  const consentLabel = (name, nodes, attrs = {}) => [
-    el(
+  const consentLabel = (name, nodes, attrs = {}) => {
+    const label = el(
       'label',
       { class: 'reserve-flow-consent', ...attrs },
       el('input', { type: 'checkbox', name }),
       el('span', { class: 'reserve-flow-check', 'aria-hidden': 'true' }),
-      el('span', { class: 'reserve-flow-consent-text' }, ...nodes),
-    ),
-    el('div', { class: 'reserve-flow-error reserve-flow-consent-error', id: `rf-${name}-error`, text: MESSAGES[name] }),
-  ];
+      el('span', { class: 'reserve-flow-consent-text' }, el('span', { class: 'reserve-flow-consent-words' }, ...nodes)),
+    );
+    // only the box and the words tick it; the row's empty space takes the click and does nothing
+    // (still the label's, so a tap there isn't moved onto a nearby link)
+    label.addEventListener('click', (e) => {
+      if (!e.target.closest('input, a, .reserve-flow-check, .reserve-flow-consent-words')) e.preventDefault();
+    });
+    return [label, el('div', { class: 'reserve-flow-error reserve-flow-consent-error', id: `rf-${name}-error`, text: MESSAGES[name] })];
+  };
   const form = el(
     'form',
     { class: 'reserve-flow-form', novalidate: true },
@@ -469,8 +623,8 @@ export default function decorate(block) {
       'div',
       { class: 'reserve-flow-fields' },
       el('div', { class: 'reserve-flow-row reserve-flow-row-name' }),
-      el('div', { class: 'reserve-flow-row reserve-flow-row-phone' }, el('input', {
-        class: 'reserve-flow-code', name: 'code', value: '+91', readonly: true, 'aria-label': 'Country code', tabindex: '-1',
+      el('div', { class: 'reserve-flow-row reserve-flow-row-phone' }, el('span', {
+        class: 'reserve-flow-code', text: '+91',
       })),
     ),
     // Terms, then the privacy consent (both required)
@@ -480,9 +634,17 @@ export default function decorate(block) {
     el('p', {
       class: 'reserve-flow-alert', role: 'alert', 'data-for': 'details', hidden: true,
     }),
-    el('div', { class: 'reserve-flow-actions' }, el('button', {
-      type: 'submit', class: 'reserve-flow-btn', 'data-action': 'get-otp', text: 'Get OTP',
-    })),
+    el(
+      'div',
+      { class: 'reserve-flow-actions' },
+      el('button', {
+        type: 'submit', class: 'reserve-flow-btn', 'data-action': 'get-otp', text: 'Get OTP',
+      }),
+      // holds the phone keyboard open while the code is sent (see requestOtp)
+      el('input', {
+        class: 'reserve-flow-keyhold', type: 'text', inputmode: 'numeric', tabindex: '-1', autocomplete: 'off', 'aria-label': 'Sending the code',
+      }),
+    ),
   );
   const nameRow = form.querySelector('.reserve-flow-row-name');
   nameRow.append(
@@ -780,11 +942,18 @@ export default function decorate(block) {
   const demo = getMetadata('reserve-api').trim() === 'demo';
   const base = resolveBase();
   const captcha = captchaLoader();
-  // from otp-verify to booking/init; kept here only, never stored
+  // from otp-verify to booking/init; also kept with the order for this tab (sessionStorage)
+  // until it expires, so Try again after a failed payment books again without a new OTP
   let verificationToken = null;
+  let tokenExpires = 0;
   const phoneDigits = () => inputs.mobile.value.replace(/\D/g, '');
+  // the showroom offered when a pincode has no dealership (placeholder defaultDealerShowroom)
+  const defaultDealer = fetchPlaceholders()
+    .then((p) => parseDefaultDealer(p.defaultDealerShowroom))
+    .catch(() => null);
 
   const setBusy = (btn, busy, label) => {
+    if (busy && !btn.classList.contains('is-busy')) btn.dataset.idleLabel = btn.textContent;
     btn.disabled = busy;
     btn.classList.toggle('is-busy', busy);
     if (label) btn.textContent = label;
@@ -908,6 +1077,21 @@ export default function decorate(block) {
       b.disabled = locked;
     });
   };
+  /**
+   * While a code is out for the number: the details, the consents and Get OTP can't be changed
+   * (the number in the OTP intro changes the number, which unlocks them); once it's verified,
+   * Continue is the button's and works.
+   */
+  const lockDetails = (on) => {
+    form.classList.toggle('is-locked', on);
+    Object.values(inputs).forEach((input) => {
+      input.readOnly = on;
+      if (on) input.tabIndex = -1;
+      else input.removeAttribute('tabindex');
+    });
+    consentBoxes().forEach((box) => { box.disabled = on; });
+    getOtpBtn.disabled = on && !state.verified;
+  };
   const resetOtp = () => {
     stopTimer();
     locked = false;
@@ -919,6 +1103,7 @@ export default function decorate(block) {
     otpSection.hidden = true;
     getOtpBtn.textContent = 'Get OTP';
     block.classList.remove('is-verified');
+    lockDetails(false);
   };
   const lockOtp = (message) => {
     locked = true;
@@ -927,15 +1112,36 @@ export default function decorate(block) {
     setOtpState('error', message);
   };
 
+  // phones open the keyboard only for a focus made in the tap, not after the code request
+  // returns: the tap focuses a hidden field, and the section opens (and takes the focus, the
+  // keyboard staying up) only once the code is sent
+  const keyHold = form.querySelector('.reserve-flow-keyhold');
+  // it scrolls into view before it grows, so the browser aims at its open size
+  const openOtp = () => {
+    otpBoxes.forEach((b) => { b.value = ''; });
+    setOtpState('empty');
+    otpSection.hidden = false;
+    otpBoxes[0].focus({ preventScroll: true });
+    otpSection.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
+    drawer(otpSection, [...otpSection.querySelectorAll(':scope > *')]);
+  };
+
   let sending = false;
   const requestOtp = async (isResend = false) => {
     if (sending) return;
     sending = true;
+    const opening = !isResend && otpSection.hidden;
+    if (opening) {
+      keyHold.value = '';
+      keyHold.focus({ preventScroll: true });
+    }
     showAlert(form, '');
     if (!isResend) setBusy(getOtpBtn, true);
     const done = () => {
       sending = false;
       setBusy(getOtpBtn, false);
+      // a resend that fails keeps the code that is out, and the lock
+      if (state.otpSent) lockDetails(true);
     };
     const fail = (code, data = {}) => {
       done();
@@ -944,7 +1150,9 @@ export default function decorate(block) {
         resetOtp();
         setInvalid(inputs.mobile, MESSAGES.mobile);
         focusField(inputs.mobile);
-      } else if (otpSection.hidden) {
+      } else if (opening || otpSection.hidden) {
+        // the code wasn't sent: the section stays closed, the focus back on the button
+        if (document.activeElement === keyHold) getOtpBtn.focus({ preventScroll: true });
         showAlert(form, message);
       } else if (['LOCKED', 'TOO_MANY_ATTEMPTS'].includes(code)) {
         lockOtp(message);
@@ -975,17 +1183,18 @@ export default function decorate(block) {
       return;
     }
     done();
-    const first = otpSection.hidden;
     locked = false;
+    otpNumber.textContent = `+91 ${(res.data && res.data.maskedPhone) || phoneDigits()}`;
+    state.otpSent = true;
+    lockDetails(true);
+    startTimer((res.data && res.data.resendAfter) || RESEND_SECONDS);
+    if (opening) {
+      openOtp();
+      return;
+    }
     otpBoxes.forEach((b) => { b.value = ''; });
     setOtpState('empty');
-    otpNumber.textContent = `+91 ${(res.data && res.data.maskedPhone) || phoneDigits()}`;
-    otpSection.hidden = false;
-    if (first) drawer(otpSection, [...otpSection.querySelectorAll(':scope > *')]);
-    state.otpSent = true;
-    startTimer((res.data && res.data.resendAfter) || RESEND_SECONDS);
     otpBoxes[0].focus({ preventScroll: true });
-    if (first) otpSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   let verifying = false;
@@ -1001,7 +1210,9 @@ export default function decorate(block) {
     if (res.code === 'OTP_VERIFIED' && res.data && res.data.verificationToken) {
       stopTimer();
       verificationToken = res.data.verificationToken;
+      tokenExpires = Date.now() + (Number(res.data.expiresIn) || 900) * 1000 - TOKEN_MARGIN_MS;
       state.verified = true;
+      lockDetails(true);
       setOtpState('verified');
       otpStatus.hidden = false;
       otpStatus.replaceChildren(el('span', { class: 'reserve-flow-verified', text: 'Number verified' }));
@@ -1232,9 +1443,26 @@ export default function decorate(block) {
   filterInteriors(configureStep.querySelector('[data-type="exterior"] [aria-checked="true"]'));
 
   const refreshPay = () => { payBtn.disabled = !state.dealer; };
+  const placeDealers = () => {
+    if (dealerList.hidden) return;
+    const box = dealerButton.getBoundingClientRect();
+    const view = window.visualViewport?.height || window.innerHeight;
+    const ceiling = document.querySelector('header .nav')?.getBoundingClientRect().bottom || 0;
+    const below = view - box.bottom - LIST_GAP - LIST_EDGE;
+    const above = box.top - Math.max(0, ceiling) - LIST_GAP - LIST_EDGE;
+    dealerList.style.maxHeight = '';
+    const wanted = Math.min(dealerList.scrollHeight, LIST_MAX);
+    let up = false;
+    if (wanted > below) up = wanted <= above || above > below;
+    dealerList.classList.toggle('is-above', up);
+    const room = up ? above : below;
+    dealerList.style.maxHeight = `${Math.round(Math.max(LIST_MIN, Math.min(LIST_MAX, room)))}px`;
+  };
   const closeDealers = () => {
     dealerList.hidden = true;
     dealerButton.setAttribute('aria-expanded', 'false');
+    window.removeEventListener('scroll', placeDealers);
+    window.removeEventListener('resize', placeDealers);
   };
   const selectDealer = (dealer) => {
     state.dealer = dealer;
@@ -1248,10 +1476,14 @@ export default function decorate(block) {
   const openDealers = () => {
     if (dealerButton.disabled) return;
     dealerList.hidden = false;
+    placeDealers();
     dropIn(dealerList);
     dealerButton.setAttribute('aria-expanded', 'true');
+    window.addEventListener('scroll', placeDealers, { passive: true });
+    window.addEventListener('resize', placeDealers, { passive: true });
     const current = dealerList.querySelector('[aria-selected="true"]') || dealerList.firstElementChild;
-    if (current) current.focus();
+    if (current) current.focus({ preventScroll: true });
+    current?.scrollIntoView({ block: 'nearest' });
   };
 
   dealerButton.addEventListener('click', () => {
@@ -1303,16 +1535,28 @@ export default function decorate(block) {
     if (id !== lookupId) return;
     if (result && result.error) {
       pincodeHint.textContent = "We couldn't look up dealerships just now. Please try again.";
+      // not the last pincode's dealership
+      state.dealers = [];
+      dealerList.replaceChildren();
+      dealerButton.disabled = true;
+      selectDealer(null);
       return;
     }
-    if (!result || !result.dealers.length) {
+    let found = result && result.dealers.length ? result : null;
+    // a valid pincode with no dealership: the default showroom takes the reservation
+    const fallback = !found && PINCODE_RE.test(pincodeInput.value) ? await defaultDealer : null;
+    if (id !== lookupId) return;
+    if (fallback) found = { dealers: [fallback], fallback: true };
+    if (!found) {
       pincodeHint.textContent = '';
       setInvalid(pincodeInput, true);
       return;
     }
-    pincodeHint.textContent = `${[result.city, `${result.total} ${result.total === 1 ? 'dealership' : 'dealerships'} found near ${pincodeInput.value}`].filter(Boolean).join(' · ')}`;
-    state.dealers = result.dealers;
-    dealerList.replaceChildren(...result.dealers.map((d) => el(
+    pincodeHint.textContent = found.fallback
+      ? `No dealership found near ${pincodeInput.value} yet. ${fallback.name} will take your reservation.`
+      : `${[found.city, `${found.total} ${found.total === 1 ? 'dealership' : 'dealerships'} found near ${pincodeInput.value}`].filter(Boolean).join(' · ')}`;
+    state.dealers = found.dealers;
+    dealerList.replaceChildren(...found.dealers.map((d) => el(
       'li',
       {
         role: 'option', tabindex: '-1', 'data-id': d.id, 'aria-selected': 'false',
@@ -1321,10 +1565,13 @@ export default function decorate(block) {
       d.area && el('span', { class: 'reserve-flow-distance', text: d.area }),
     )));
     dealerButton.disabled = false;
-    selectDealer(result.dealers[0]);
+    selectDealer(found.dealers[0]);
   });
 
-  backBtn.addEventListener('click', () => setStep('details'));
+  backBtn.addEventListener('click', () => {
+    resetOtp();
+    setStep('details');
+  });
 
   const orderFromState = () => ({
     firstName: inputs.firstName.value.trim(),
@@ -1337,12 +1584,22 @@ export default function decorate(block) {
     exteriorCode: state.exteriorCode,
     interior: state.interior,
     interiorCode: state.interiorCode,
+    // kept with the order: the status page (Try again) has no Model Line of its own
+    modelLine,
     pincode: pincodeInput.value,
-    dealer: state.dealer ? state.dealer.id : '',
+    // the default showroom (no dealership near the pincode) is sent as no dealer
+    dealer: state.dealer && !state.dealer.isDefault ? state.dealer.id : '',
+    dealerName: state.dealer && !state.dealer.isDefault ? state.dealer.name : '',
+    dealerDefault: !!state.dealer?.isDefault,
+    ...(form.elements.marketingConsent
+      ? { marketingConsent: form.elements.marketingConsent.checked } : {}),
   });
 
-  /** The booking/init request: the API takes the amount from its product master. */
-  const bookingBody = (order) => {
+  /**
+   * The booking/init request, all from the order (so Try again can send it again): the API
+   * takes the amount from its product master.
+   */
+  const bookingBody = (order, token = verificationToken) => {
     const query = new URLSearchParams(window.location.search);
     const stored = getAttribution();
     const utm = {};
@@ -1352,25 +1609,26 @@ export default function decorate(block) {
     });
     return {
       productInfo: {
-        modelLine,
+        modelLine: order.modelLine || modelLine,
         variant: order.variantCode || order.variant,
         colorCode: order.exteriorCode || order.exterior,
         interiorCode: order.interiorCode || order.interior,
       },
       mobile: order.mobile,
-      verificationToken,
+      verificationToken: token,
       firstMiddleName: order.firstName,
       lastName: order.lastName,
       email: order.email,
       pinCode: order.pincode,
-      dealerCodeSalesUnit: state.dealer.id,
-      ...(state.dealer.name ? { dealerName: state.dealer.name.slice(0, 255) } : {}),
+      // none with the default showroom
+      ...(order.dealer ? { dealerCodeSalesUnit: order.dealer } : {}),
+      ...(order.dealer && order.dealerName ? { dealerName: order.dealerName.slice(0, 255) } : {}),
       privacyConsent: true,
       // the second consent covers marketing, personalisation and event invites
-      ...(form.elements.marketingConsent ? {
-        marketingConsent: form.elements.marketingConsent.checked,
-        personalization: form.elements.marketingConsent.checked,
-        modelEventInvites: form.elements.marketingConsent.checked,
+      ...('marketingConsent' in order ? {
+        marketingConsent: order.marketingConsent,
+        personalization: order.marketingConsent,
+        modelEventInvites: order.marketingConsent,
       } : {}),
       preReserve: true,
       ...utm,
@@ -1415,7 +1673,20 @@ export default function decorate(block) {
       const target = host.querySelector(':scope > .reserve-flow-head') || host;
       const found = target.querySelector(':scope > .reserve-flow-reference');
       if (found) found.remove();
-      target.append(el('p', { class: 'reserve-flow-reference' }, 'Booking reference: ', el('strong', { text: id })));
+      const copied = el('span', { class: 'reserve-flow-copied', 'aria-live': 'polite' });
+      const copy = el('button', {
+        type: 'button', class: 'reserve-flow-copy', 'aria-label': 'Copy booking reference', title: 'Copy',
+      });
+      copy.addEventListener('click', () => copyText(id).then((ok) => {
+        copy.classList.toggle('is-copied', ok);
+        copied.textContent = ok ? 'Copied' : '';
+        clearTimeout(copy.copiedTimer);
+        copy.copiedTimer = setTimeout(() => {
+          copy.classList.remove('is-copied');
+          copied.textContent = '';
+        }, COPIED_MS);
+      }));
+      target.append(el('p', { class: 'reserve-flow-reference' }, 'Booking reference: ', el('strong', { text: id }), copy, copied));
     });
   };
 
@@ -1424,7 +1695,23 @@ export default function decorate(block) {
     statusUrl(status, readOrder().transactionId).then((url) => window.location.assign(url));
   };
 
+  // back from PayU with the browser's Back (the back-forward cache): Proceed to pay or Try
+  // again still read "Redirecting to PayU..."
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    const active = media.querySelector('.reserve-flow-car.is-active');
+    if (active) ensureCar(active);
+    block.querySelectorAll('.reserve-flow-btn.is-busy').forEach((btn) => {
+      setBusy(btn, false, btn.dataset.idleLabel);
+    });
+    refreshPay();
+  });
+
   payBtn.addEventListener('click', async () => {
+    if (!demo && !verificationToken) {
+      backToVerify('Please verify your mobile number again to continue to payment.');
+      return;
+    }
     const order = orderFromState();
     saveOrder(order);
     showAlert(configureStep, '');
@@ -1438,8 +1725,9 @@ export default function decorate(block) {
     }
     try {
       const data = await createBooking(base, bookingBody(order));
-      verificationToken = null;
-      saveOrder({ ...order, transactionId: data.transactionId });
+      saveOrder({
+        ...order, transactionId: data.transactionId, token: verificationToken, tokenExpires,
+      });
       setBusy(payBtn, true, 'Redirecting to PayU...');
       await redirectToPayU(data);
     } catch (err) {
@@ -1482,16 +1770,83 @@ export default function decorate(block) {
     if (btn) refreshStatus(btn);
   });
 
-  failedStep.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-action="failed-retry"]')) return;
-    // a new attempt is a new booking, from a clean form: the saved order (kept only for the
-    // Reserved screen) goes, and the status page sends the buyer back to the journey
-    clearOrder();
+  /** The form filled in from an order: the details, the car, the pincode and dealership. */
+  const restoreOrder = (order) => {
+    Object.keys(inputs).forEach((k) => { if (order[k]) inputs[k].value = order[k]; });
+    // given for this reservation, before the payment that failed
+    consentBoxes().forEach((box) => {
+      box.checked = box.name !== 'marketingConsent' || order.marketingConsent !== false;
+    });
+    ['variant', 'exterior', 'interior'].forEach((key) => {
+      if (!order[key]) return;
+      const btn = [...configureStep.querySelectorAll('[role="radio"]')]
+        .find((r) => r.dataset.value === order[key] && !r.hidden
+          && (!order[`${key}Code`] || r.dataset.code === order[`${key}Code`])
+          && (key === 'variant' ? r.closest('.reserve-flow-tabs') : r.closest(`[data-type="${key}"]`)));
+      if (btn) btn.click();
+    });
+    if (order.pincode) {
+      pincodeInput.value = order.pincode;
+      pincodeInput.dispatchEvent(new Event('input'));
+      const waitForDealers = setInterval(() => {
+        if (!state.dealers.length) return;
+        clearInterval(waitForDealers);
+        const saved = state.dealers.find((d) => d.id === order.dealer
+          || (order.dealerDefault && d.isDefault));
+        if (saved) selectDealer(saved);
+      }, 100);
+      setTimeout(() => clearInterval(waitForDealers), 5000);
+    }
+  };
+
+  const REFILL_MESSAGE = 'Your details are filled in. Please verify your mobile number again to pay.';
+
+  /** Try again: a new booking from the saved order and its verification, straight to PayU. */
+  const payAgain = async (btn) => {
+    const saved = readOrder();
+    showAlert(failedStep, '');
+    setBusy(btn, true, 'Processing...');
+    if (demo) {
+      const { status } = await demoPayment(saved);
+      setBusy(btn, false, btn.dataset.idleLabel);
+      showStatus(status);
+      return;
+    }
+    const usable = saved.token && saved.tokenExpires > Date.now() && saved.mobile
+      && (saved.dealer || saved.dealerDefault);
+    if (usable) {
+      try {
+        const data = await createBooking(base, bookingBody(saved, saved.token));
+        saveOrder({ ...saved, transactionId: data.transactionId });
+        setBusy(btn, true, 'Redirecting to PayU...');
+        await redirectToPayU(data);
+        return;
+      } catch (err) {
+        if (!REVERIFY.includes(err.code)) {
+          setBusy(btn, false, btn.dataset.idleLabel);
+          showAlert(failedStep, err.code
+            ? errorText(err.code, err.data)
+            : "We couldn't start the payment. Please check your connection and try again.");
+          return;
+        }
+      }
+    }
+    // the verification is used or has expired: the form again, filled in, for a new OTP
+    const { token, tokenExpires: expired, ...order } = saved;
     if (statusPage) {
+      saveOrder({ ...order, refill: true });
       window.location.assign(journey || '/');
       return;
     }
-    setStep(state.verified && verificationToken ? 'configure' : 'details');
+    setBusy(btn, false, btn.dataset.idleLabel);
+    saveOrder(order);
+    restoreOrder(order);
+    backToVerify(REFILL_MESSAGE);
+  };
+
+  failedStep.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="failed-retry"]');
+    if (btn && !btn.disabled) payAgain(btn);
   });
 
   /* ---- initial state ----
@@ -1548,7 +1903,13 @@ export default function decorate(block) {
       const status = normaliseStatus(result.status);
       showReference(result.transactionId || knownId);
       if (status === 'success') {
-        fillReserved({ ...readOrder(), ...result });
+        const id = result.transactionId || knownId || '';
+        const order = { ...readReserved(id), ...readOrder(), ...result };
+        fillReserved(order);
+        // the name and email stay for a reload; the rest of the order goes
+        if (demo || isTransactionId(id)) {
+          saveReserved({ transactionId: id, firstName: order.firstName, email: order.email });
+        }
         clearOrder();
       }
       // the first answer arrives with the page's entrance, a later one (Retry) as a step change
@@ -1603,6 +1964,14 @@ export default function decorate(block) {
     return;
   } else {
     block.dataset.step = 'details';
+    // Try again after a failed payment whose verification had gone: the form filled in once
+    const saved = readOrder();
+    if (saved.refill) {
+      const { refill, ...order } = saved;
+      saveOrder(order);
+      restoreOrder(order);
+      showAlert(form, REFILL_MESSAGE);
+    }
   }
   if (!editing) arrive();
 

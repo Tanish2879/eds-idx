@@ -39,6 +39,22 @@ header:has(.header) {
     width: 100%;
     z-index: 10;
     background: transparent;
+
+    /* over a light section (header.js): darker glass, so the white logo and links read */
+    &.is-over-light {
+      --nav-glass-bg: rgb(0 0 0 / 64%);
+    }
+
+    /* phones and tablets, the menu open: the page behind it dims (a tap there closes it) */
+    @media (width < 900px) {
+      :root.is-nav-open &::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: rgb(0 0 0 / 60%);
+      }
+    }
   }
 
   .nav {
@@ -372,7 +388,7 @@ header:has(.header) {
       &.is-open .cta:any-link {
         padding: 0;
         background: transparent;
-        color: rgb(255 255 255 / 40%);
+        color: rgb(255 255 255 / 72%);
         font-family: var(--font-family-base);
         font-size: 24px;
         line-height: 40px;
@@ -387,7 +403,7 @@ header:has(.header) {
       &.is-open .cta:hover,
       &.is-open .cta:focus-visible {
         background: transparent;
-        color: rgb(255 255 255 / 60%);
+        color: var(--color-white);
       }
 
       &.is-open .hamburger {
