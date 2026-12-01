@@ -6,11 +6,11 @@ const MOBILE = '(width < 900px)';
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
 // the opening never waits longer than this for the photo
 const MAX_WAIT = 2500;
-// the opening has played out (community-hero.css: copy and card in by ~2.9s)
-const SETTLE_MS = 3000;
-// the statement's words start lighting this long after its step, one every WORD_MS
-const READ_DELAY_MS = 2000;
-const WORD_MS = 65;
+// the opening has played out (community-hero.css: copy and card in by ~1.95s)
+const SETTLE_MS = 2100;
+// a step's transition (community-hero.css): the statement over the hero, or a line lighting
+const STEP_MS = 650;
+const LINE_MS = 500;
 
 // a cell's image, authored as an <img> or as a link to an image (DAM reference)
 function imageOf(cell) {
@@ -91,7 +91,8 @@ function playOpening(block, img) {
   }, { threshold: 0.3 }).observe(block);
 }
 
-// the statement: its paragraphs, each word a span lit in turn (--i, community-hero.css)
+// the statement: each authored line (paragraph or line break) a .line, its letters lit left to
+// right (--c, community-hero.css); a hidden plain copy keeps it readable for screen readers
 function buildStatement(cell) {
   const statement = document.createElement('div');
   statement.className = 'statement';
@@ -100,71 +101,124 @@ function buildStatement(cell) {
   const text = document.createElement('div');
   text.className = 'statement-text';
   moveInstrumentation(cell, text);
-  let i = 0;
+  const lines = [];
   const paragraphs = cell.querySelectorAll('p').length ? [...cell.querySelectorAll('p')] : [cell];
   paragraphs.forEach((source) => {
+    if (!source.textContent.trim()) return;
     const p = document.createElement('p');
+    const shown = document.createElement('span');
+    shown.setAttribute('aria-hidden', 'true');
+    const plain = document.createElement('span');
+    plain.className = 'visually-hidden';
+    plain.textContent = [...source.childNodes]
+      .map((n) => (n.nodeName === 'BR' ? ' ' : n.textContent)).join('').trim();
+    let line = null;
+    let col = 0;
+    const newLine = () => {
+      if (line?.textContent.trim()) lines.push(line);
+      if (line) shown.append(line, document.createElement('br'));
+      line = document.createElement('span');
+      line.className = 'line';
+      col = 0;
+    };
+    newLine();
     source.childNodes.forEach((node) => {
       if (node.nodeName === 'BR') {
-        p.append(document.createElement('br'));
+        newLine();
         return;
       }
       node.textContent.split(/(\s+)/).forEach((part) => {
         if (!part.trim()) {
-          if (part) p.append(' ');
+          if (part && col) {
+            line.append(' ');
+            col += 1;
+          }
           return;
         }
+        // a word stays whole when the line wraps
         const word = document.createElement('span');
         word.className = 'word';
-        word.style.setProperty('--i', i);
-        i += 1;
-        word.textContent = part;
-        p.append(word);
+        [...part].forEach((letter) => {
+          const char = document.createElement('span');
+          char.className = 'char';
+          char.style.setProperty('--c', col);
+          char.textContent = letter;
+          word.append(char);
+          col += 1;
+        });
+        line.append(word);
       });
     });
-    if (p.textContent.trim()) text.append(p);
+    if (line.textContent.trim()) lines.push(line);
+    shown.append(line);
+    p.append(shown, plain);
+    text.append(p);
   });
   statement.append(text);
-  return { statement, words: i };
+  return { statement, lines };
 }
 
-// two steps with the section snap (one per scroll gesture): the scene, then the statement;
-// without the snap engine the statement is a second screen, lit when it comes into view
-function stepStatement(block, statement, words) {
+// Without the snap engine (a page of one section) the block takes the scroll itself while it
+// fills the screen and has a step that way; the gesture that played the last step is held, so
+// only a new one moves the page on.
+function driveSteps(block, stepper) {
+  const pinned = () => Math.abs(block.getBoundingClientRect().top) < 2;
+  const take = (dir, e) => {
+    if (!dir || !pinned()) return;
+    const busy = stepper.isBusy();
+    const can = dir > 0 ? stepper.canScrollDown() : stepper.canScrollUp();
+    if (!can && !busy) return;
+    if (e.cancelable) e.preventDefault();
+    if (busy || !can) return;
+    if (dir > 0) stepper.scrollDown();
+    else stepper.scrollUp();
+  };
+  window.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) take(Math.sign(e.deltaY), e);
+  }, { passive: false });
+  let touchY = null;
+  window.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    const dy = touchY === null ? 0 : touchY - e.touches[0].clientY;
+    if (Math.abs(dy) > 8) take(Math.sign(dy), e);
+  }, { passive: false });
+  const KEYS = {
+    ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1,
+  };
+  window.addEventListener('keydown', (e) => {
+    if (KEYS[e.key] && !e.target.closest('input, textarea, select')) take(KEYS[e.key], e);
+  });
+}
+
+// One step per scroll gesture: the scene, the statement over the blurred hero (all lines dim),
+// then each line turning white; scrolling back undoes them one by one.
+function stepStatement(block, lines) {
+  const count = lines.length + 2;
   let step = 0;
   let busyUntil = 0;
-  const readMs = READ_DELAY_MS + words * WORD_MS + 400;
   const play = (to) => {
     step = to;
-    block.classList.remove('is-hurried');
-    block.classList.toggle('is-statement', to === 1);
-    block.classList.toggle('is-reading', to === 1);
-    busyUntil = performance.now() + (to === 1 ? readMs : 600);
-  };
-  // a scroll while the words still light: they all light now, the next one moves on
-  const hurry = () => {
-    if (step !== 1 || performance.now() >= busyUntil) return false;
-    // restart the words' transitions: a running one keeps its long delay
-    block.classList.remove('is-reading');
-    block.getBoundingClientRect();
-    block.classList.add('is-hurried', 'is-reading');
-    busyUntil = performance.now() + 400;
-    return true;
+    block.classList.toggle('is-statement', step >= 1);
+    lines.forEach((line, i) => line.classList.toggle('is-lit', step >= i + 2));
+    // into or out of the statement plays the overlay; further steps light or dim one line
+    busyUntil = performance.now() + (step <= 1 ? STEP_MS : LINE_MS);
   };
   const stepper = createGestureStepper({
-    count: 2,
+    count,
     current: () => step,
     play,
     busy: () => performance.now() < busyUntil || !block.classList.contains('is-settled'),
-    hurry,
   });
+  const editing = document.querySelector('[data-aue-resource]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   attachToSnap(block.closest('.section'), stepper, () => {
-    block.classList.add('is-static');
-    new IntersectionObserver((entries, observer) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      observer.disconnect();
-      block.classList.add('is-reading');
-    }, { threshold: 0.5 }).observe(statement);
+    // the editor and reduced motion: the statement as a second screen, all lit
+    if (editing || reduce) {
+      block.classList.add('is-static');
+      lines.forEach((line) => line.classList.add('is-lit'));
+    } else {
+      driveSteps(block, stepper);
+    }
   });
 }
 
@@ -212,7 +266,7 @@ export default function decorate(block) {
   const scene = document.createElement('div');
   scene.className = 'scene';
   scene.append(...parts);
-  const { statement, words } = statementCell?.textContent.trim()
+  const { statement, lines } = statementCell?.textContent.trim()
     ? buildStatement(statementCell) : {};
   block.replaceChildren(scene, ...(statement ? [statement] : []));
 
@@ -231,5 +285,5 @@ export default function decorate(block) {
     img.addEventListener('load', setPhoto);
     if (img.complete) setPhoto();
   }
-  stepStatement(block, statement, words);
+  stepStatement(block, lines);
 }
