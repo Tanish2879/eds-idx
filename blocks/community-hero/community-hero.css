@@ -1,0 +1,359 @@
+/* full-bleed: the section's wrapper drops its page width and gutters */
+main > .section > .community-hero-wrapper {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+
+/* without the snap engine the statement is a second screen below the first */
+main > .section:has(> .community-hero-wrapper > .block.is-static) {
+  height: auto;
+}
+
+main > .section > .community-hero-wrapper > .block {
+  --ch-ease-grow: cubic-bezier(0.65, 0, 0.35, 1);
+  --ch-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ch-glass: rgb(255 255 255 / 14%);
+
+  position: relative;
+  height: 100%;
+  min-height: 30rem;
+  overflow: hidden;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-family: var(--font-family-base);
+
+  .scene {
+    position: relative;
+    height: 100%;
+  }
+
+  .media {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 round 0);
+    transition: clip-path 0.9s var(--ch-ease-grow);
+
+    /* a light shade at the top keeps the white heading readable over a bright sky */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgb(0 0 0 / 22%), rgb(0 0 0 / 0%) 45%);
+      pointer-events: none;
+    }
+
+    picture,
+    .photo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .intro {
+    position: relative;
+    z-index: 1;
+    padding: 7rem 1.25rem 0;
+    text-align: center;
+    transition: opacity 0.5s ease 2s, transform 0.7s var(--ch-ease-out) 2s;
+  }
+
+  .eyebrow {
+    margin: 0 0 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+
+  .title {
+    max-width: 22rem;
+    margin: 0 auto;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.875rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  /* the upcoming event: a frosted card at the foot, the photo on its right */
+  .event {
+    position: absolute;
+    z-index: 1;
+    right: 1rem;
+    bottom: 1.25rem;
+    left: 1rem;
+    display: grid;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
+    gap: 0.75rem;
+    min-height: 8rem;
+    padding: 0.75rem;
+    border: 0.0625rem solid rgb(255 255 255 / 16%);
+    border-radius: 1rem;
+    background: var(--ch-glass);
+    color: inherit;
+    text-decoration: none;
+    backdrop-filter: blur(1.25rem) saturate(1.2);
+    transition: transform 0.8s var(--ch-ease-out) 2.1s, opacity 0.4s ease 2.1s;
+
+    &:focus-visible {
+      outline: 0.125rem solid var(--color-white);
+      outline-offset: 0.125rem;
+    }
+  }
+
+  a.event:hover {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .event-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.25rem 0 0.25rem 0.25rem;
+  }
+
+  .event-label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+
+    &::before {
+      content: '';
+      flex: 0 0 auto;
+      width: 0.4375rem;
+      height: 0.4375rem;
+      border-radius: 50%;
+      background: var(--color-accent);
+    }
+  }
+
+  .event-text {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    opacity: 0.9;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .event-media {
+    display: block;
+    overflow: hidden;
+    border-radius: 0.75rem;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  /* the statement: over a blurred copy of the photo, its words lit one by one */
+  .statement {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0 1.25rem;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -3rem;
+    }
+
+    &::before {
+      background: var(--ch-photo, none) center / cover no-repeat var(--color-gray-80);
+      filter: blur(2.5rem) brightness(0.72) saturate(0.85);
+    }
+
+    &::after {
+      background: linear-gradient(rgb(0 0 0 / 5%), rgb(0 0 0 / 35%));
+    }
+  }
+
+  .statement-text {
+    position: relative;
+    z-index: 1;
+
+    p {
+      margin: 0;
+      font-family: var(--font-family-display);
+      font-weight: var(--font-weight-regular);
+      font-size: 1.125rem;
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+    }
+
+    p + p {
+      margin-top: 1.35em;
+    }
+  }
+
+  .word {
+    color: rgb(255 255 255 / 28%);
+    transition: color 0.35s ease;
+  }
+
+  /* the editor shows the statement lit (no snap engine there) */
+  &[data-aue-resource] .word {
+    color: var(--color-white);
+  }
+
+  /* after the opening, the copy and card fade straight back when the statement leaves */
+  &.is-settled {
+    .intro,
+    .event {
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+  }
+
+  &.is-statement {
+    .intro,
+    .event {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .statement {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.6s ease 0.1s;
+    }
+  }
+
+  &.is-reading .word {
+    color: var(--color-white);
+    transition-delay: calc(2s + var(--i) * 0.065s);
+  }
+
+  /* a scroll during the reading lights the rest at once */
+  &.is-hurried .word {
+    transition-delay: 0s;
+  }
+
+  &.is-static {
+    height: auto;
+
+    .scene {
+      height: 100svh;
+      min-height: 30rem;
+    }
+
+    .statement {
+      position: relative;
+      min-height: 100svh;
+      opacity: 1;
+      visibility: visible;
+    }
+
+    &.is-reading .word {
+      transition-delay: calc(0.4s + var(--i) * 0.065s);
+    }
+  }
+
+  /* opening, before it plays: the photo as a small centred card, the copy and card waiting */
+  &.is-pending {
+    .media {
+      clip-path: inset(36% 34.5% 18% 34.5% round 2.5rem);
+      transition: none;
+    }
+
+    .intro {
+      opacity: 0;
+      transform: translateY(1rem);
+      transition: none;
+    }
+
+    .event {
+      opacity: 0;
+      transform: translateX(calc(100% + 1.5rem));
+      transition: none;
+    }
+  }
+
+  @media (width >= 900px) {
+    .intro {
+      padding-top: 9rem;
+    }
+
+    .eyebrow {
+      font-size: 0.8125rem;
+    }
+
+    .title {
+      max-width: 36rem;
+      font-size: 3.125rem;
+    }
+
+    .event {
+      right: 3.75rem;
+      bottom: 3.5rem;
+      left: auto;
+      grid-template-columns: minmax(0, 1fr) 10.5rem;
+      gap: 1rem;
+      width: 27rem;
+      height: 11rem;
+      padding: 0.75rem 0.75rem 0.75rem 1rem;
+    }
+
+    .event-label {
+      font-size: 0.875rem;
+    }
+
+    .event-text {
+      font-size: 0.8125rem;
+    }
+
+    &.is-pending .event {
+      transform: translateX(calc(100% + 3.75rem));
+    }
+
+    .statement-text p {
+      font-size: 1.875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .media,
+    .intro,
+    .event,
+    .statement {
+      transition: none;
+    }
+
+    .word {
+      color: var(--color-white);
+      transition: none;
+    }
+  }
+}
