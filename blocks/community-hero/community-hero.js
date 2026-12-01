@@ -12,26 +12,55 @@ const SETTLE_MS = 2100;
 const STEP_MS = 650;
 const LINE_MS = 500;
 
-// a cell's image, authored as an <img> or as a link to an image (DAM reference)
+// a cell's image, authored as an <img> or as the plain link AEM delivers for an asset it can't
+// resolve; a placeholder under a /drafts/ folder then comes from this repository (as cards.js)
 function imageOf(cell) {
   const img = cell?.querySelector('img');
   if (img) return { src: img.getAttribute('src'), alt: img.alt || '', node: img };
   const link = cell?.querySelector('a[href]');
   const href = link?.getAttribute('href') || '';
   if (!IMAGE_RE.test(href)) return null;
+  const { pathname } = new URL(href, window.location.href);
+  const drafts = pathname.indexOf('/drafts/');
+  const src = drafts > 0 ? `${window.hlx?.codeBasePath || ''}${pathname.slice(drafts)}` : href;
   const text = link.textContent.trim();
-  return { src: href, alt: text === href ? '' : text, node: link };
+  return { src, alt: text === href ? '' : text, node: link };
+}
+
+// this site's own raster images are optimised; another origin's (e.g. the code host seen from
+// the Universal Editor) keeps its full URL, which createOptimizedPicture would cut to a path
+const isLocal = (src) => {
+  const url = new URL(src, window.location.href);
+  return url.origin === window.location.origin && !/\.svg$/i.test(url.pathname);
+};
+
+function picture(src, alt, eager, breakpoints) {
+  if (isLocal(src)) return createOptimizedPicture(src, alt, eager, breakpoints);
+  const pic = document.createElement('picture');
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = alt;
+  img.loading = eager ? 'eager' : 'lazy';
+  pic.append(img);
+  return pic;
 }
 
 // the photo: the desktop file, with the mobile field's (else the same) file for phones
 function buildPhoto(image, mobile, eager) {
-  const pic = createOptimizedPicture(image.src, image.alt, eager, [
+  const pic = picture(image.src, image.alt, eager, [
     { media: '(min-width: 900px)', width: '2000' },
     { width: '1200' },
   ]);
   if (mobile) {
-    const phone = createOptimizedPicture(mobile.src, image.alt, eager, [{ width: '1200' }]);
-    const sources = [...phone.querySelectorAll('source')];
+    let sources = [];
+    if (isLocal(mobile.src)) {
+      sources = [...createOptimizedPicture(mobile.src, image.alt, eager, [{ width: '1200' }])
+        .querySelectorAll('source')];
+    } else {
+      const source = document.createElement('source');
+      source.srcset = mobile.src;
+      sources = [source];
+    }
     sources.forEach((source) => source.setAttribute('media', MOBILE));
     pic.prepend(...sources);
   }
@@ -60,7 +89,7 @@ function buildEvent(label, text, image, link) {
   }
   card.append(copy);
   if (image) {
-    const pic = createOptimizedPicture(image.src, image.alt, false, [{ width: '400' }]);
+    const pic = picture(image.src, image.alt, false, [{ width: '400' }]);
     pic.classList.add('event-media');
     moveInstrumentation(image.node, pic.querySelector('img'));
     card.append(pic);
