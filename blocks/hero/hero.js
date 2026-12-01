@@ -253,7 +253,7 @@ function optimizedPicture(src, alt, eager, breakpoints) {
 }
 
 // adds optimised mobile image sources to a picture
-function addMobileSource(picture, mobileImg) {
+function addMobileSource(picture, mobileImg, optimize = 'medium') {
   if (!mobileImg) return;
   const { origin, pathname } = new URL(mobileImg.getAttribute('src'), window.location.href);
   const ext = pathname.split('.').pop();
@@ -262,7 +262,7 @@ function addMobileSource(picture, mobileImg) {
     el.setAttribute('media', MOBILE_MEDIA);
     if (type) el.setAttribute('type', type);
     el.setAttribute('srcset', MOBILE_WIDTHS
-      .map((w) => `${origin}${pathname}?width=${w}&format=${format}&optimize=medium ${w}w`)
+      .map((w) => `${origin}${pathname}?width=${w}&format=${format}&optimize=${optimize} ${w}w`)
       .join(', '));
     el.setAttribute('sizes', '100vw');
     return el;
@@ -377,8 +377,9 @@ function videoSources({ desktop, mobile }) {
   return { desktop: desktop?.video || '', mobile: (mobile || desktop)?.video || '' };
 }
 
-// a background's poster: one picture, else one per screen size when either shows a video's frame
-function createPoster(media, eager) {
+// a background's poster: one picture, else one per screen size when either shows a video's frame;
+// mobileOptimize applies to the eager (LCP) picture's phone sources only
+function createPoster(media, eager, mobileOptimize = 'medium') {
   const { d, m } = screenPosters(media);
   const onMobile = window.matchMedia(MOBILE_MEDIA).matches;
   const pictureOf = (img, mobileImg, load) => {
@@ -389,7 +390,7 @@ function createPoster(media, eager) {
     if (load) picImg.setAttribute('fetchpriority', 'high');
     moveInstrumentation(img, picImg);
     // phones get their own sizes (750/1200), never the 2000px desktop file
-    addMobileSource(pic, mobileImg || img);
+    addMobileSource(pic, mobileImg || img, load ? mobileOptimize : 'medium');
     return pic;
   };
   const stillOf = ({ still, link }, shown = true) => {
@@ -1517,7 +1518,8 @@ export default async function decorate(block) {
   const posterMedia = dealer ? { ...media, thumb: null, mobileThumb: null } : media;
   // the image, or the video's thumbnail (else its first frame) until it plays
   const posters = posterImages(posterMedia);
-  if (!carouselSlides) bg.append(...createPoster(posterMedia, firstScreen));
+  // Product: its LCP photo goes to phones at optimize=low (smaller file, no visible loss)
+  if (!carouselSlides) bg.append(...createPoster(posterMedia, firstScreen, product ? 'low' : 'medium'));
   // the Background Image, behind it; first section: added once the image is in (it stays the LCP)
   const backdrop = carouselSlides ? null : createBackdrop(backdropCell);
   if (backdrop) {

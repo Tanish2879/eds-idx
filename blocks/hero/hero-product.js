@@ -65,7 +65,8 @@ function buildFilmCard(film, thumb, title, name, { moveInstrumentation, optimize
   media.className = 'product-film-media';
   let poster = '';
   if (thumb) {
-    const pic = optimizedPicture(thumb.src, '', false, [{ width: '480' }]);
+    // shown at most 132×92 (desktop), 88×64 on phones: 350 stays sharp at 2× and above
+    const pic = optimizedPicture(thumb.src, '', false, [{ width: '350' }]);
     const img = pic.querySelector('img');
     img.classList.add('product-film-img');
     moveInstrumentation(thumb, img);

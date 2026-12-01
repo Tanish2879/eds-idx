@@ -2,10 +2,14 @@
 
 import { buildFragment, fetchFragment } from '../../blocks/fragment/fragment.js';
 
+// pages with no nav/footer of their own: the site's /nav and /footer, without probing for one
+const SITE_FRAGMENT_PAGES = ['/code-t'];
+
 /** The candidate paths of a fragment for the current page, most specific first. */
 export function hierarchyPaths(name, pathname = window.location.pathname) {
   // the page path without .html, a trailing slash or a trailing index
   const page = pathname.replace(/(\.plain)?\.html$/, '').replace(/\/$/, '').replace(/\/index$/, '');
+  if (SITE_FRAGMENT_PAGES.includes(page)) return [`/${name}`];
   const parts = page.split('/').filter(Boolean);
   return parts.map((_, i) => `/${parts.slice(0, parts.length - i).join('/')}/${name}`).concat(`/${name}`);
 }
