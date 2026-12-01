@@ -5,6 +5,7 @@ main > .section > .community-hero-wrapper {
   padding: 0;
 }
 
+
 /* without the snap engine the statement is a second screen below the first */
 main > .section:has(> .community-hero-wrapper > .block.is-static) {
   height: auto;
