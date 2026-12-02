@@ -149,6 +149,78 @@ main > .section > .cards-wrapper > .block.community {
     }
   }
 
+  /* desktop, after the 1280 × 720 design: the text 390 wide and 520 tall from 112, 64 (the
+     list's padding), the photo 500 square at the right */
+  @media (width >= 1200px) {
+    .card {
+      grid-template-columns: 24.375rem 31.25rem;
+      justify-content: space-between;
+      column-gap: 0;
+    }
+
+    .card-body {
+      box-sizing: border-box;
+      width: 24.375rem;
+      height: 32.5rem;
+      justify-content: space-between;
+      padding: 2.5rem 0;
+    }
+
+    .card-label,
+    .card-title,
+    .card-copy {
+      width: 24.375rem;
+      max-width: none;
+      letter-spacing: 0;
+    }
+
+    .card-label {
+      font-family: var(--font-family-base);
+      font-weight: var(--font-weight-medium);
+      font-size: 0.875rem;
+      line-height: 1.375rem;
+    }
+
+    .card-title {
+      height: 4.75rem;
+      font-family: var(--font-family-display);
+      font-weight: var(--font-weight-medium);
+      font-size: 2rem;
+      line-height: 118%;
+    }
+
+    /* three lines (69px); a longer text grows upwards, its last line where the others end */
+    .card-copy {
+      min-height: 4.3125rem;
+      font-family: var(--font-family-base);
+      font-weight: var(--font-weight-medium);
+      font-size: 1rem;
+      line-height: 145%;
+    }
+
+    .card-image {
+      width: 31.25rem;
+      height: 31.25rem;
+      overflow: hidden;
+      border-radius: 1.25rem;
+    }
+
+    .card-img {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      object-fit: cover;
+    }
+
+    /* the label's height is its text box trimmed to the caps and baseline */
+    @supports (text-box: trim-both cap alphabetic) {
+      .card-label {
+        height: 0.625rem;
+        text-box: trim-both cap alphabetic;
+      }
+    }
+  }
+
   /* touch screens: the page moves faster and eases out (section-snap.js) */
   @media (pointer: coarse) {
     --cc-page: 0.75s cubic-bezier(0.33, 1, 0.68, 1);
