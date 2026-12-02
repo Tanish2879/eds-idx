@@ -571,6 +571,16 @@ export default async function decorate(block) {
     return;
   }
 
+  // Community style (/jsw/community): likewise fetched only when used
+  if (block.classList.contains('community')) {
+    const [, { default: decorateCommunity }] = await Promise.all([
+      loadCSS(`${window.hlx.codeBasePath}/blocks/cards/cards-community.css`),
+      import('./cards-community.js'),
+    ]);
+    decorateCommunity(block, ul);
+    return;
+  }
+
   if (block.classList.contains('rail')) {
     decorateRail(block, ul);
     return;

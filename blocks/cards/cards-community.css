@@ -1,0 +1,230 @@
+/* Cards "Community" style (/jsw/community), loaded by cards.js only when the style is used
+   (cards-community.js): each card a row, its text beside its photo, on white. Static layout.
+   Desktop after the 1280 × 720 design; phones stack the text over the photo. */
+
+main > .section:has(> .cards-wrapper > .block.community) {
+  background-color: var(--color-white);
+}
+
+main > .section > .cards-wrapper:has(> .block.community) {
+  max-width: none;
+  padding: 0;
+}
+
+/* stepped (cards-community.js): the section holds one screen */
+main > .section > .cards-wrapper:has(> .block.community.is-stepped) {
+  height: 100%;
+}
+
+main > .section > .cards-wrapper > .block.community {
+  --cc-ink: #121212;
+  --cc-muted: var(--color-gray-60);
+  --cc-ease: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+
+  /* the page's own move between sections (section-snap.js), which the hand-over rides along */
+  --cc-page: 1.2s var(--cc-ease);
+
+  /* a waiting photo's size, and how much further than the page a photo rises on the way in */
+  --cc-shrink: 0.83;
+  --cc-rise: 11rem;
+
+  color: var(--cc-ink);
+  font-family: var(--font-family-base);
+
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+    margin: 0;
+    padding: 6rem 1.25rem 4rem;
+    list-style: none;
+  }
+
+  .card {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 1.5rem;
+    border: 0;
+    background: none;
+  }
+
+  /* phones: the text above its photo */
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    order: -1;
+    margin: 0;
+  }
+
+  .card-label {
+    margin: 0 0 1.25rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .card-title {
+    margin: 0;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.75rem;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+
+  .card-copy {
+    max-width: 23rem;
+    margin: 1.5rem 0 0;
+    color: var(--cc-muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+
+    /* the bold lead on a line of its own, the rest in grey under it */
+    strong {
+      display: block;
+      color: var(--cc-ink);
+      font-weight: var(--font-weight-medium);
+    }
+  }
+
+  .card-image {
+    line-height: 0;
+  }
+
+  .card-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 504 / 498;
+    border-radius: 1.25rem;
+    object-fit: cover;
+  }
+
+  /* desktop: the text on the left (label and heading at the top, the copy at the foot), the
+     photo on the right; rows 1rem apart */
+  @media (width >= 900px) {
+    .card-list {
+      gap: 1rem;
+      padding: 7rem 3.625rem 7rem 4rem;
+    }
+
+    .card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 31.5rem;
+      column-gap: 2rem;
+    }
+
+    .card-body {
+      grid-row: 1;
+      grid-column: 1;
+      padding: 2.375rem 0 0.6875rem;
+    }
+
+    .card-image {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .card-img {
+      width: 31.5rem;
+      height: 31.125rem;
+      aspect-ratio: auto;
+    }
+
+    .card-label {
+      margin-bottom: 1.5rem;
+      font-size: 0.8125rem;
+    }
+
+    .card-title {
+      font-size: 2.0625rem;
+    }
+
+    .card-copy {
+      margin-top: auto;
+    }
+  }
+
+  /* touch screens: the page moves faster and eases out (section-snap.js) */
+  @media (pointer: coarse) {
+    --cc-page: 0.75s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  /* Stepped: the cards stacked in one place, the one showing (--d 0) in front. Each photo sits a
+     photo and a gap per step away (--d), the others shrunk towards it (--o), so the next waits
+     peeking below and the last leaves above */
+  &.is-stepped {
+    height: 100%;
+
+    .card-list {
+      display: grid;
+      grid-template: 'card' auto / minmax(0, 1fr);
+      align-content: start;
+      box-sizing: border-box;
+      height: 100%;
+    }
+
+    .card {
+      grid-area: card;
+    }
+
+    .card-image {
+      transform:
+        translateY(calc(var(--d, 0) * (100% + 1rem) - var(--o, 0) * (1 - var(--cc-shrink)) * 50%))
+        scale(calc(1 - (1 - var(--cc-shrink)) * var(--o, 0) * var(--o, 0)));
+      translate: 0 var(--cc-rise);
+      transition:
+        transform 0.8s var(--cc-ease),
+        translate var(--cc-page),
+        opacity 0.5s var(--cc-ease);
+    }
+
+    /* phones: a photo that has gone by fades, as it would rise over the text */
+    .is-past .card-image {
+      opacity: 0;
+
+      @media (width >= 900px) {
+        opacity: 1;
+      }
+    }
+
+    /* the text cross-fades: out at once, in a little after. On phones it keeps one height, so
+       every photo starts at the same place (on desktop the photo sets the row) */
+    .card-body {
+      min-height: 14.5rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s var(--cc-ease);
+
+      > * {
+        opacity: 0.3;
+        transition: opacity var(--cc-page);
+      }
+    }
+
+    .card-copy {
+      margin-top: auto;
+    }
+
+    .is-active .card-body {
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity 0.5s var(--cc-ease) 0.1s;
+    }
+
+    /* arrived: the photos in place, the text dark */
+    &.is-in {
+      .card-image {
+        translate: none;
+      }
+
+      .card-body > * {
+        opacity: 1;
+      }
+    }
+  }
+}

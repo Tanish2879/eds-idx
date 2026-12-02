@@ -613,6 +613,10 @@
           {
             "name": "Features Classic",
             "value": "features-classic"
+          },
+          {
+            "name": "Community",
+            "value": "community"
           }
         ]
       }

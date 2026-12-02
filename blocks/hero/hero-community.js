@@ -157,6 +157,8 @@ function buildStatement(cell) {
     let col = 0;
     const newLine = () => {
       if (line?.textContent.trim()) lines.push(line);
+      // its length, for the hand-over's right-to-left dimming (hero-community.css)
+      line?.style.setProperty('--n', col);
       if (line) shown.append(line, document.createElement('br'));
       line = document.createElement('span');
       line.className = 'line';
@@ -191,6 +193,7 @@ function buildStatement(cell) {
       });
     });
     if (line.textContent.trim()) lines.push(line);
+    line.style.setProperty('--n', col);
     shown.append(line);
     p.append(shown, plain);
     text.append(p);
@@ -245,6 +248,7 @@ function stepStatement(block, lines) {
   const setLit = (on) => lines.forEach((line) => line.classList.toggle('is-lit', on));
   const play = (to) => {
     const next = step === 2 && to === 1 ? 0 : to;
+    block.classList.remove('is-handoff');
     clearTimeout(resetTimer);
     step = next;
     block.classList.toggle('is-statement', step >= 1);
@@ -258,9 +262,16 @@ function stepStatement(block, lines) {
     play,
     busy: () => performance.now() < busyUntil || !block.classList.contains('is-settled'),
   });
+  // the hand-over to the next section: the white text dims right to left as the page moves on,
+  // and lights again left to right on the way back (hero-community.css)
+  const section = block.closest('.section');
+  document.addEventListener('snap:start', ({ detail: { from, to } }) => {
+    if (from === section && to !== section) block.classList.add('is-handoff', 'is-leaving');
+    else if (to === section) block.classList.remove('is-leaving');
+  });
   const editing = document.querySelector('[data-aue-resource]');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  attachToSnap(block.closest('.section'), stepper, () => {
+  attachToSnap(section, stepper, () => {
     // the editor and reduced motion: the statement as a second screen, all lit
     if (editing || reduce) {
       block.classList.add('is-static');

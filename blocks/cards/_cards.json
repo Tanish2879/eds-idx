@@ -49,7 +49,8 @@
             { "name": "Roller", "value": "roller" },
             { "name": "Rail", "value": "rail" },
             { "name": "Features", "value": "features" },
-            { "name": "Features Classic", "value": "features-classic" }
+            { "name": "Features Classic", "value": "features-classic" },
+            { "name": "Community", "value": "community" }
           ]
         }
       ]
