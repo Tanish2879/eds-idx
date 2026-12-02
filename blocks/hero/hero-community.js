@@ -233,19 +233,24 @@ function driveSteps(block, stepper) {
 }
 
 // One step per scroll gesture: the scene, the statement over the blurred hero (dim), then the
-// whole text turning white (line after line); scrolling back undoes each step.
+// whole text turning white (line after line). Scrolling back from the white text goes straight
+// to the scene: the text stays white as the statement fades and is reset once it's hidden.
 function stepStatement(block, lines) {
   const count = 3;
   let step = 0;
   let busyUntil = 0;
+  let resetTimer = 0;
   const longest = Math.max(...lines.map((line) => line.textContent.length));
   const lightMs = (lines.length - 1) * LINE_STAGGER_MS + longest * CHAR_MS + 200;
+  const setLit = (on) => lines.forEach((line) => line.classList.toggle('is-lit', on));
   const play = (to) => {
-    const lighting = to === 2;
-    step = to;
+    const next = step === 2 && to === 1 ? 0 : to;
+    clearTimeout(resetTimer);
+    step = next;
     block.classList.toggle('is-statement', step >= 1);
-    lines.forEach((line) => line.classList.toggle('is-lit', step === 2));
-    busyUntil = performance.now() + (lighting ? lightMs : STEP_MS);
+    if (step === 0) resetTimer = setTimeout(() => setLit(false), STEP_MS);
+    else setLit(step === 2);
+    busyUntil = performance.now() + (step === 2 ? lightMs : STEP_MS);
   };
   const stepper = createGestureStepper({
     count,
