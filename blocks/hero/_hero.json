@@ -68,7 +68,7 @@
           "name": "thumbnail",
           "label": "Video Thumbnail (Desktop)",
           "description": "Optional. Image shown until the video plays. Product: the Watch the film card image. Dealer: the product card image.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }] },
           "multi": false
         },
         {
@@ -77,7 +77,7 @@
           "name": "mobileThumbnail",
           "label": "Video Thumbnail (Mobile)",
           "description": "Optional. Only used for a video on mobile. Uses the desktop thumbnail if empty.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }] },
           "multi": false
         },
         {
@@ -85,15 +85,15 @@
           "valueType": "string",
           "name": "text",
           "label": "Text",
-          "description": "Heading, text and buttons. Tech Slides: label/value pairs become stats. Product and Dealer: title as Heading 1, then their card, price and buttons in order.",
+          "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1.",
           "value": ""
         },
         {
           "component": "richtext",
           "valueType": "string",
           "name": "manifesto",
-          "label": "Scroll Manifesto (Editorial and Intro)",
-          "description": "Editorial and Intro styles only. Appears on scroll.",
+          "label": "Scroll Manifesto (Editorial, Intro and Community)",
+          "description": "Editorial, Intro and Community only. Appears on scroll; Community: it turns white on the next scroll.",
           "value": ""
         },
         {
@@ -128,7 +128,7 @@
           "name": "videoControls",
           "label": "Enable Video Control",
           "description": "Shows mute and pause buttons when the background is a video.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "intro"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "product"] }, { "!==": [{ "var": "classes" }, "dealer"] }] }
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "intro"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "product"] }, { "!==": [{ "var": "classes" }, "dealer"] }, { "!==": [{ "var": "classes" }, "community"] }] }
         },
         {
           "component": "select",
@@ -146,7 +146,8 @@
             { "name": "Statement", "value": "statement" },
             { "name": "Tech Slides", "value": "tech-slides" },
             { "name": "Product", "value": "product" },
-            { "name": "Dealer", "value": "dealer" }
+            { "name": "Dealer", "value": "dealer" },
+            { "name": "Community", "value": "community" }
           ]
         },
         {
@@ -178,6 +179,7 @@
           "name": "classes_align",
           "label": "Heading Position",
           "description": "Moves the heading only; text and buttons keep the style's layout. Default follows the style.",
+          "condition": { "!==": [{ "var": "classes" }, "community"] },
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
@@ -185,6 +187,51 @@
             { "name": "Center", "value": "align-center" },
             { "name": "Right", "value": "align-right" }
           ]
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "eventLabel",
+          "label": "Event Label (Community)",
+          "description": "Community only. The card's title beside the accent dot. No card when empty.",
+          "condition": { "===": [{ "var": "classes" }, "community"] }
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "eventDetails",
+          "label": "Event Details",
+          "description": "Community only. What, where and when. Up to 140 characters (3 lines on the card).",
+          "condition": { "===": [{ "var": "classes" }, "community"] },
+          "validation": {
+            "maxLength": 140,
+            "customErrorMsg": "Use 140 characters or fewer."
+          }
+        },
+        {
+          "component": "reference",
+          "valueType": "string",
+          "name": "eventImage",
+          "label": "Event Image",
+          "description": "Community only. Optional. The photo on the right of the card.",
+          "condition": { "===": [{ "var": "classes" }, "community"] },
+          "multi": false
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "eventImageAlt",
+          "label": "Event Image Alt Text",
+          "description": "Describe the event photo for screen readers.",
+          "condition": { "===": [{ "var": "classes" }, "community"] }
+        },
+        {
+          "component": "aem-content",
+          "valueType": "string",
+          "name": "eventLink",
+          "label": "Event Link",
+          "description": "Community only. Optional. Makes the whole card a link to the event page.",
+          "condition": { "===": [{ "var": "classes" }, "community"] }
         }
       ]
     },

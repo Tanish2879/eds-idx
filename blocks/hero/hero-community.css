@@ -1,29 +1,44 @@
+/* Hero "Community" style, loaded by hero.js only when the style is used (hero-community.js) */
+
 /* full-bleed: the section's wrapper drops its page width and gutters */
-main > .section > .community-hero-wrapper {
+main > .section > .hero-wrapper:has(> .block.community) {
   max-width: none;
   height: 100%;
   padding: 0;
 }
 
-
 /* without the snap engine the statement is a second screen below the first */
-main > .section:has(> .community-hero-wrapper > .block.is-static) {
+main > .section:has(> .hero-wrapper > .block.community.is-static) {
   height: auto;
 }
 
-main > .section > .community-hero-wrapper > .block {
+main > .section > .hero-wrapper > .block.community {
   --ch-ease-grow: cubic-bezier(0.65, 0, 0.35, 1);
   --ch-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ch-ease-step: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
   --ch-glass: rgb(255 255 255 / 14%);
 
+  /* the base hero (hero.css) is a padded flex box at its own (editor) height: this lays out itself */
   position: relative;
+  display: block;
+  align-items: normal;
+  box-sizing: content-box;
   height: 100%;
   min-height: 30rem;
+  padding: 0;
   overflow: hidden;
   background: var(--color-black);
   color: var(--color-white);
   font-family: var(--font-family-base);
+
+  &[data-aue-resource] {
+    height: 100%;
+  }
+
+  /* no base hero bottom shade: this style has its own top shade (.media::after) */
+  &::after {
+    content: none;
+  }
 
   .scene {
     position: relative;
@@ -235,10 +250,10 @@ main > .section > .community-hero-wrapper > .block {
     color: var(--color-white);
   }
 
-  /* a lit line turns white letter by letter, left to right (--c: the letter's column) */
+  /* the text turns white line after line (--l), each letter by letter, left to right (--c) */
   .line.is-lit .char {
     color: var(--color-white);
-    transition-delay: calc(var(--c) * 15ms);
+    transition-delay: calc(var(--l) * 0.35s + var(--c) * 15ms);
   }
 
   .visually-hidden {
