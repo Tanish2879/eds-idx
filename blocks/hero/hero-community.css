@@ -31,8 +31,12 @@ main > .section > .hero-wrapper > .block.community {
   color: var(--color-white);
   font-family: var(--font-family-base);
 
+  /* Universal Editor: its canvas grows to fit the page, so screen units (svh) would grow with it
+     forever; each screen is a fixed 56.25rem (900px, as styles.css sizes other full-screen
+     blocks there) and the block fits both */
   &[data-aue-resource] {
-    height: 100%;
+    height: auto;
+    min-height: 0;
   }
 
   /* no base hero bottom shade: this style has its own top shade (.media::after) */
@@ -334,6 +338,15 @@ main > .section > .hero-wrapper > .block.community {
 
     .statement-text {
       filter: none;
+    }
+
+    &[data-aue-resource] .scene {
+      height: 56.25rem;
+      min-height: 0;
+    }
+
+    &[data-aue-resource] .statement {
+      min-height: 56.25rem;
     }
   }
 
