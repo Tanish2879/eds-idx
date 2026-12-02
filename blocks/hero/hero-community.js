@@ -1,16 +1,28 @@
+// Hero "Community" style, loaded by hero.js only when the style is used; it renders the whole
+// block: the photo growing from a card, the eyebrow and heading, the event card, then (one scroll
+// each) the Scroll Manifesto over the blurred photo and the manifesto turning white.
+
 import { createOptimizedPicture } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+
+// the Hero's rows in model order (_hero.json); alt texts merge into their images
+const FIELDS = [
+  'image', 'mobileImage', 'thumbnail', 'mobileThumbnail', 'text', 'manifesto', 'backgroundImage',
+  'logo', 'videoControls', 'eventLabel', 'eventDetails', 'eventImage', 'eventLink',
+];
 
 const MOBILE = '(width < 900px)';
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
 // the opening never waits longer than this for the photo
 const MAX_WAIT = 2500;
-// the opening has played out (community-hero.css: copy and card in by ~1.95s)
+// the opening has played out (hero-community.css: copy and card in by ~1.95s)
 const SETTLE_MS = 2100;
-// a step's transition (community-hero.css): the statement over the hero, or a line lighting
+// a step's transition (hero-community.css): the statement over the hero; lighting the text
+// takes a line every LINE_STAGGER_MS, its letters CHAR_MS apart (as --l and --c there)
 const STEP_MS = 650;
-const LINE_MS = 500;
+const LINE_STAGGER_MS = 350;
+const CHAR_MS = 15;
 
 // a cell's image, authored as an <img> or as the plain link AEM delivers for an asset it can't
 // resolve; a placeholder under a /drafts/ folder then comes from this repository (as cards.js)
@@ -121,7 +133,7 @@ function playOpening(block, img) {
 }
 
 // the statement: each authored line (paragraph or line break) a .line, its letters lit left to
-// right (--c, community-hero.css); a hidden plain copy keeps it readable for screen readers
+// right (--c, hero-community.css); a hidden plain copy keeps it readable for screen readers
 function buildStatement(cell) {
   const statement = document.createElement('div');
   statement.className = 'statement';
@@ -184,6 +196,7 @@ function buildStatement(cell) {
     text.append(p);
   });
   statement.append(text);
+  lines.forEach((line, i) => line.style.setProperty('--l', i));
   return { statement, lines };
 }
 
@@ -219,18 +232,20 @@ function driveSteps(block, stepper) {
   });
 }
 
-// One step per scroll gesture: the scene, the statement over the blurred hero (all lines dim),
-// then each line turning white; scrolling back undoes them one by one.
+// One step per scroll gesture: the scene, the statement over the blurred hero (dim), then the
+// whole text turning white (line after line); scrolling back undoes each step.
 function stepStatement(block, lines) {
-  const count = lines.length + 2;
+  const count = 3;
   let step = 0;
   let busyUntil = 0;
+  const longest = Math.max(...lines.map((line) => line.textContent.length));
+  const lightMs = (lines.length - 1) * LINE_STAGGER_MS + longest * CHAR_MS + 200;
   const play = (to) => {
+    const lighting = to === 2;
     step = to;
     block.classList.toggle('is-statement', step >= 1);
-    lines.forEach((line, i) => line.classList.toggle('is-lit', step >= i + 2));
-    // into or out of the statement plays the overlay; further steps light or dim one line
-    busyUntil = performance.now() + (step <= 1 ? STEP_MS : LINE_MS);
+    lines.forEach((line) => line.classList.toggle('is-lit', step === 2));
+    busyUntil = performance.now() + (lighting ? lightMs : STEP_MS);
   };
   const stepper = createGestureStepper({
     count,
@@ -251,16 +266,28 @@ function stepStatement(block, lines) {
   });
 }
 
-/**
- * @param {Element} block
- */
-export default function decorate(block) {
-  // rows in model order (_community-hero.json); alt texts merge into their images
+// a field's cell: by its Universal Editor prop, else by its place in the model
+function fieldCells(block) {
   const cells = [...block.children].map((row) => row.firstElementChild || row);
-  const [
-    imageCell, mobileCell, textCell, labelCell, detailsCell,
-    eventImageCell, linkCell, statementCell,
-  ] = cells;
+  const propOf = (c) => c.dataset.aueProp || c.querySelector('[data-aue-prop]')?.dataset.aueProp;
+  const named = cells.some(propOf);
+  return (name) => (named ? cells.find((c) => propOf(c) === name)
+    : cells[FIELDS.indexOf(name)]) || null;
+}
+
+/**
+ * @param {Element} block the hero, with the Community style
+ */
+export default function decorateCommunity(block) {
+  const field = fieldCells(block);
+  const imageCell = field('image');
+  const mobileCell = field('mobileImage');
+  const textCell = field('text');
+  const labelCell = field('eventLabel');
+  const detailsCell = field('eventDetails');
+  const eventImageCell = field('eventImage');
+  const linkCell = field('eventLink');
+  const statementCell = field('manifesto');
   const image = imageOf(imageCell);
   const firstSection = !block.closest('.section')?.previousElementSibling;
 
@@ -305,7 +332,7 @@ export default function decorate(block) {
   else block.classList.add('is-settled');
 
   if (!statement) return;
-  // the statement's backdrop is the photo the browser picked, blurred (community-hero.css)
+  // the statement's backdrop is the photo the browser picked, blurred (hero-community.css)
   const img = photo?.querySelector('img');
   const setPhoto = () => {
     if (img.currentSrc) block.style.setProperty('--ch-photo', `url("${img.currentSrc}")`);

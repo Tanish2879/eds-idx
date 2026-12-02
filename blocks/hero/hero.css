@@ -333,7 +333,7 @@ main > .section.hero-container {
       }
 
       /* Default: sized in its Figma frame's px (375 × 815, 1447 × 814), scaled by --h-u */
-      &:not(.editorial, .teaser, .showcase, .carousel, .intro, .statement, .tech-slides) {
+      &:not(.editorial, .teaser, .showcase, .carousel, .intro, .statement, .tech-slides, .community) {
         --h-u: clamp(0.7px, min(100vw / 375, 100svh / 815), 1.5px);
 
         padding: calc(24 * var(--h-u));

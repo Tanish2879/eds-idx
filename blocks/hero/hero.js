@@ -1474,6 +1474,16 @@ function placeProductImages(ownCells, textCell) {
 
 /** loads and decorates the block */
 export default async function decorate(block) {
+  // Community: its own fields, layout and scroll steps (hero-community.js), none of the Hero's
+  if (block.classList.contains('community')) {
+    const [, { default: decorateCommunity }] = await Promise.all([
+      loadCSS(`${window.hlx.codeBasePath}/blocks/hero/hero-community.css`),
+      import('./hero-community.js'),
+    ]);
+    decorateCommunity(block);
+    return;
+  }
+
   // Hero Slide rows, set aside from the hero's own fields
   const slideRows = [...block.children]
     .filter((row) => row.children.length > 1 || row.dataset.aueModel === 'hero-slide');
