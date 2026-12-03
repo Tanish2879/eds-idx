@@ -1,0 +1,204 @@
+/* Hero "Community Slides" style, loaded by hero.js only when the style is used
+   (hero-community-slides.js): full-screen photo slides with a counter, a heading and a short
+   paragraph. Desktop after the 1280 × 720 design. */
+
+main > .section:has(> .hero-wrapper > .block.community-slides) {
+  background-color: var(--color-black);
+}
+
+/* full-bleed: the section's wrapper drops its page width and gutters */
+main > .section > .hero-wrapper:has(> .block.community-slides) {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+
+main > .section > .hero-wrapper > .block.community-slides {
+  --cs-ease: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+  --cs-step: 1.1s var(--cs-ease);
+
+  /* how far a slide drifts up as the next one covers it */
+  --cs-drift: -30%;
+
+  /* the base hero (hero.css) is a padded flex box a screen tall: this lays out itself */
+  display: block;
+  align-items: normal;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-family: var(--font-family-base);
+  text-align: left;
+
+  &::after {
+    content: none;
+  }
+
+  /* the editor and reduced motion: the slides one under the other, a screen each (in the
+     editor a fixed 56.25rem, as its canvas grows with screen units) */
+  .slide {
+    position: relative;
+    height: 100svh;
+    min-height: 30rem;
+    overflow: hidden;
+  }
+
+  &[data-aue-resource] {
+    height: auto;
+
+    .slide {
+      height: 56.25rem;
+      min-height: 0;
+    }
+  }
+
+  .media {
+    position: absolute;
+    inset: 0;
+
+    picture {
+      display: block;
+      height: 100%;
+    }
+
+    /* a light shade where the text sits */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgb(0 0 0 / 30%), rgb(0 0 0 / 0%) 60%),
+        linear-gradient(0deg, rgb(0 0 0 / 30%), rgb(0 0 0 / 0%) 40%);
+    }
+  }
+
+  .photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* phones: the counter over the heading, the heading at the middle, the text at the foot */
+  .caption {
+    position: absolute;
+    inset: 0;
+  }
+
+  .counter {
+    position: absolute;
+    top: calc(50% - 4.25rem);
+    left: 1.25rem;
+    margin: 0;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+  }
+
+  .copy {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 1.25rem 3rem;
+  }
+
+  .title {
+    position: absolute;
+    top: 50%;
+    right: 1.25rem;
+    left: 1.25rem;
+    margin: 0;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.75rem;
+    line-height: 2rem;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    translate: 0 -50%;
+  }
+
+  .text {
+    max-width: 20rem;
+    margin: 0;
+    color: rgb(255 255 255 / 85%);
+    font-size: 0.8125rem;
+    line-height: 145%;
+  }
+
+  @media (width >= 900px) {
+    /* the counter level with the heading's first line (their capitals' tops), at the left edge */
+    .counter {
+      top: calc(50% - 3.1875rem);
+      left: 3rem;
+      font-size: 1.875rem;
+      line-height: 3rem;
+    }
+
+    .copy {
+      padding: 0 3rem 4.625rem 15.5rem;
+    }
+
+    .title {
+      right: 3rem;
+      left: 15.5rem;
+      font-size: 2.625rem;
+      line-height: 3rem;
+    }
+
+    /* the design's line breaks */
+    .text {
+      max-width: 21.625rem;
+    }
+  }
+
+  /* Paged (hero-community-slides.js): the slides stacked in one screen. The one showing sits in
+     place; the next waits below and rises over it; the one before has drifted up under it. Only
+     the slides either side of the one showing are drawn (hidden once moved away) */
+  &.is-paged {
+    height: 100%;
+    overflow: hidden;
+
+    .slides {
+      position: relative;
+      height: 100%;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      height: auto;
+      min-height: 0;
+      transform: translateY(100%);
+      transition: transform var(--cs-step);
+    }
+
+    .slide.is-active {
+      transform: none;
+    }
+
+    .slide.is-past {
+      transform: translateY(var(--cs-drift));
+    }
+
+    .slide.is-near {
+      will-change: transform;
+    }
+
+    .slide:not(.is-near) {
+      visibility: hidden;
+      transition: transform var(--cs-step), visibility 0s linear 1.1s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slide {
+      transition: none;
+    }
+  }
+}

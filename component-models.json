@@ -1231,6 +1231,14 @@
                 },
                 "statement"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
+              ]
             }
           ]
         },
@@ -1267,6 +1275,14 @@
                 },
                 "statement"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
+              ]
             }
           ]
         },
@@ -1301,6 +1317,14 @@
                   "var": "classes"
                 },
                 "statement"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
               ]
             }
           ]
@@ -1346,6 +1370,14 @@
                 },
                 "community"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
+              ]
             }
           ]
         },
@@ -1389,6 +1421,14 @@
                   "var": "classes"
                 },
                 "community"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
               ]
             }
           ]
@@ -1521,6 +1561,14 @@
                 },
                 "community"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
+              ]
             }
           ]
         }
@@ -1529,7 +1577,7 @@
         "component": "select",
         "name": "classes",
         "label": "Style",
-        "description": "Carousel and Tech Slides: up to 3 slides. Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card.",
+        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card.",
         "value": "",
         "options": [
           {
@@ -1575,6 +1623,10 @@
           {
             "name": "Community",
             "value": "community"
+          },
+          {
+            "name": "Community Slides",
+            "value": "community-slides"
           }
         ]
       },
@@ -1629,11 +1681,23 @@
         "label": "Heading Position",
         "description": "Moves the heading only; text and buttons keep the style's layout. Default follows the style.",
         "condition": {
-          "!==": [
+          "and": [
             {
-              "var": "classes"
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community"
+              ]
             },
-            "community"
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "community-slides"
+              ]
+            }
           ]
         },
         "value": "",
@@ -1792,7 +1856,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button.",
+        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides: heading, then one paragraph.",
         "value": ""
       },
       {

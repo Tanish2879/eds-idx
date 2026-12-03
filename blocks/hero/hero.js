@@ -1484,6 +1484,16 @@ export default async function decorate(block) {
     return;
   }
 
+  // Community Slides: full-screen Hero Slides, one per scroll (hero-community-slides.js)
+  if (block.classList.contains('community-slides')) {
+    const [, { default: decorateCommunitySlides }] = await Promise.all([
+      loadCSS(`${window.hlx.codeBasePath}/blocks/hero/hero-community-slides.css`),
+      import('./hero-community-slides.js'),
+    ]);
+    decorateCommunitySlides(block);
+    return;
+  }
+
   // Hero Slide rows, set aside from the hero's own fields
   const slideRows = [...block.children]
     .filter((row) => row.children.length > 1 || row.dataset.aueModel === 'hero-slide');
