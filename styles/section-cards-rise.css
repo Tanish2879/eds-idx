@@ -1,0 +1,34 @@
+/* "Cards Rise In" section style (scripts/section-cards-rise.js). Only while the section snap
+   engine runs (html.snap-active: not in the editor, nor under reduced motion, where the cards
+   simply show): the block's cards wait lower and hidden, then rise and fade in 0.45s apart once
+   the section has arrived (is-in). Leaving for a section above, they drop away together. */
+
+html.snap-active main > .section.cards-rise {
+  --cr-ease: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+
+  .block ul > li {
+    opacity: 0;
+    transform: translate3d(0, 3rem, 0);
+    transition: opacity 0.3s var(--cr-ease), transform 0.3s var(--cr-ease);
+  }
+
+  .block ul > li:nth-child(2) {
+    --cr-i: 1;
+  }
+
+  .block ul > li:nth-child(3) {
+    --cr-i: 2;
+  }
+
+  .block ul > li:nth-child(4) {
+    --cr-i: 3;
+  }
+
+  &.is-in .block ul > li {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.9s var(--cr-ease) calc(var(--cr-i, 0) * 0.45s),
+      transform 0.9s var(--cr-ease) calc(var(--cr-i, 0) * 0.45s);
+  }
+}
