@@ -3,8 +3,8 @@
 // snap engine the section holds the screen and plays a card per scroll (stepCards); the editor
 // and reduced motion keep the rows.
 
-import { createOptimizedPicture } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
+import { blockPicture, imageSrc } from '../../scripts/utils/block-picture.js';
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
 
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
@@ -13,25 +13,8 @@ const STEP_MS = 800;
 // the photo shows at most 504px wide (cards-community.css): 1200 keeps it sharp at 2x
 const SIZES = [{ media: '(min-width: 900px)', width: '1200' }, { width: '750' }];
 
-// this site's own raster images are optimised; another origin's (e.g. the code host seen from
-// the Universal Editor) keeps its full URL, which createOptimizedPicture would cut to a path
-const isLocal = (src) => {
-  const url = new URL(src, window.location.href);
-  return url.origin === window.location.origin && !/\.svg$/i.test(url.pathname);
-};
-
 function picture(src, alt) {
-  let pic;
-  if (isLocal(src)) {
-    pic = createOptimizedPicture(src, alt, false, SIZES);
-  } else {
-    pic = document.createElement('picture');
-    const img = document.createElement('img');
-    img.src = src;
-    img.alt = alt;
-    img.loading = 'lazy';
-    pic.append(img);
-  }
+  const pic = blockPicture(imageSrc(src), alt, false, SIZES);
   pic.querySelector('img').classList.add('card-img');
   return pic;
 }

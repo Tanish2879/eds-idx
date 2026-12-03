@@ -3,8 +3,8 @@
 // the section snap engine one scroll brings in the next slide, rising over the one before; the
 // editor and reduced motion show the slides one under the other.
 
-import { createOptimizedPicture } from '../../scripts/aem.js';
 import { moveInstrumentation } from '../../scripts/scripts.js';
+import { blockPicture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
 
 const MAX_SLIDES = 3;
@@ -19,7 +19,7 @@ const propOf = (c) => c.dataset.aueProp || c.querySelector('[data-aue-prop]')?.d
 // resolve; a placeholder under a /drafts/ folder then comes from this repository (as cards.js)
 function imageOf(cell) {
   const img = cell?.querySelector('img');
-  if (img) return { src: img.getAttribute('src'), alt: img.alt || '', node: img };
+  if (img) return { src: imageSrc(img.getAttribute('src')), alt: img.alt || '', node: img };
   const link = cell?.querySelector('a[href]');
   const href = link?.getAttribute('href') || '';
   if (!IMAGE_RE.test(href)) return null;
@@ -30,38 +30,13 @@ function imageOf(cell) {
   return { src, alt: text === href || text.includes('/') ? '' : text, node: link };
 }
 
-// this site's own raster images are optimised; another origin's (e.g. the code host seen from
-// the Universal Editor) keeps its full URL, which createOptimizedPicture would cut to a path
-const isLocal = (src) => {
-  const url = new URL(src, window.location.href);
-  return url.origin === window.location.origin && !/\.svg$/i.test(url.pathname);
-};
-
-function picture(src, alt, breakpoints) {
-  if (isLocal(src)) return createOptimizedPicture(src, alt, false, breakpoints);
-  const pic = document.createElement('picture');
-  const img = document.createElement('img');
-  img.src = src;
-  img.alt = alt;
-  img.loading = 'lazy';
-  pic.append(img);
-  return pic;
-}
-
 // the slide's photo: the desktop file, with the mobile field's (else the same) file for phones
 function buildPhoto(image, mobile) {
-  const pic = picture(image.src, image.alt, [
+  const pic = blockPicture(image.src, image.alt, false, [
     { media: '(min-width: 900px)', width: '2000' },
     { width: '1200' },
   ]);
-  if (mobile) {
-    const sources = isLocal(mobile.src)
-      ? [...createOptimizedPicture(mobile.src, image.alt, false, [{ width: '1200' }])
-        .querySelectorAll('source')]
-      : [Object.assign(document.createElement('source'), { srcset: mobile.src })];
-    sources.forEach((source) => source.setAttribute('media', MOBILE));
-    pic.prepend(...sources);
-  }
+  if (mobile) pic.prepend(...mobileSources(mobile.src, image.alt, false, MOBILE));
   const img = pic.querySelector('img');
   img.className = 'photo';
   moveInstrumentation(image.node, img);

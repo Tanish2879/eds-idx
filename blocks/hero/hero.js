@@ -1474,6 +1474,13 @@ function placeProductImages(ownCells, textCell) {
 
 /** loads and decorates the block */
 export default async function decorate(block) {
+  // a content push writes the Style "community-slides" as two words ("community slides"):
+  // read back as the one style, never as Community
+  if (block.classList.contains('community') && block.classList.contains('slides')) {
+    block.classList.remove('community', 'slides');
+    block.classList.add('community-slides');
+  }
+
   // Community: its own fields, layout and scroll steps (hero-community.js), none of the Hero's
   if (block.classList.contains('community')) {
     const [, { default: decorateCommunity }] = await Promise.all([

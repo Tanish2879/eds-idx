@@ -23,6 +23,7 @@ const SECTION_STYLES = {
   statement: { css: 'section-statement', js: 'section-statement' },
   'hide-header': { css: 'header-hide', js: 'header-hide', colorOnly: true },
   'reserve-band': { css: 'section-reserve', js: 'section-reserve' },
+  'cards-rise': { css: 'section-cards-rise', js: 'section-cards-rise', colorOnly: true },
 };
 
 export const FREE_SCROLL_CLASS = 'free-scroll';
