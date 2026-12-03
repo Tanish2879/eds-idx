@@ -81,6 +81,73 @@ main > .section:has(> .register-form-wrapper > .block.community) {
       }
     }
   }
+
+  /* desktop, after the 1280 × 720 design: the text block 640 wide from 136, 64; the card 466
+     wide at 750 */
+  @media (width >= 1200px) {
+    grid-template-columns: 40rem 29.125rem;
+    justify-content: space-between;
+    column-gap: 0;
+    padding-top: 8.5rem;
+
+    > .default-content-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      width: 40rem;
+    }
+
+    .default-content-wrapper {
+      .eyebrow {
+        width: 8.125rem;
+        margin: 0;
+        font-weight: var(--font-weight-regular);
+        font-size: 0.875rem;
+        line-height: 115%;
+        letter-spacing: -0.01em;
+      }
+
+      /* 640 wide: the line breaks after the first sentence */
+      .title {
+        width: 40rem;
+        max-width: none;
+        font-size: 2.5rem;
+        line-height: 120%;
+        letter-spacing: 0.01em;
+      }
+
+      .text {
+        width: 40rem;
+        margin: 0;
+        color: var(--color-white);
+        font-weight: var(--font-weight-regular);
+        font-size: 1rem;
+        line-height: 140%;
+        letter-spacing: 0;
+      }
+
+      /* the design's heights are text boxes trimmed to the caps and baseline */
+      @supports (text-box: trim-both cap alphabetic) {
+        .eyebrow,
+        .title,
+        .text {
+          text-box: trim-both cap alphabetic;
+        }
+
+        .eyebrow {
+          height: 0.625rem;
+        }
+
+        .title {
+          height: 4.8125rem;
+        }
+
+        .text {
+          height: 0.75rem;
+        }
+      }
+    }
+  }
 }
 
 main > .section > .register-form-wrapper > .block.community {
@@ -362,6 +429,76 @@ main > .section > .register-form-wrapper > .block.community {
 
     .submit {
       justify-self: start;
+    }
+  }
+
+  /* desktop, after the 1280 × 720 design: the card 466 × 544, its parts 10 apart */
+  @media (width >= 1200px) {
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      width: 29.125rem;
+      height: 34rem;
+      max-height: none;
+      padding: 2.25rem;
+      border-radius: 1.25rem;
+    }
+
+    .heading {
+      width: 24.625rem;
+      margin: 0;
+      font-size: 1.5rem;
+      line-height: 135%;
+      letter-spacing: -0.01em;
+    }
+
+    .intro {
+      width: 24.625rem;
+      margin: 0;
+      color: var(--cf-ink);
+      opacity: 0.6;
+      font-size: 0.875rem;
+      line-height: 145%;
+    }
+
+    /* the consent text 369 wide, beside its box */
+    .consent {
+      gap: 0.5625rem;
+    }
+
+    .consent-text {
+      width: 23.0625rem;
+      font-weight: var(--font-weight-medium);
+      font-size: 0.6875rem;
+      line-height: 140%;
+      letter-spacing: 0.01em;
+    }
+
+    /* the button's label (the box stays the quiet white button) */
+    .submit {
+      font-weight: var(--font-weight-regular);
+      font-size: 0.75rem;
+      line-height: 135%;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .notice {
+      width: 24.625rem;
+      margin: 0;
+      font-weight: var(--font-weight-regular);
+      font-size: 0.625rem;
+      line-height: 140%;
+      letter-spacing: -0.01em;
+    }
+
+    /* the intro's height is its text box trimmed to the caps and baseline */
+    @supports (text-box: trim-both cap alphabetic) {
+      .intro {
+        height: 1.875rem;
+        text-box: trim-both cap alphabetic;
+      }
     }
   }
 }
