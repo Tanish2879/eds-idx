@@ -115,9 +115,26 @@ function stepCards(block, cards) {
     busy: () => performance.now() < busyUntil,
   });
 
-  // the hand-over from the hero: while the page moves, the photos rise a little faster than it
-  // and the text darkens from grey (is-in); leaving back up to a section above reverses it
-  // a page opened (or restored) at this section is already in: until the first snap, whether
+  // A mouse wheel steps the cards only over a photo: anywhere else in the section, the snap
+  // engine (finding no step) moves the page on to the next section, or back to the one above.
+  // Touch and keys have no pointer to aim with, so they always step. This listener runs before
+  // the engine's (capture), so each gesture is judged where it happens.
+  let overPhoto = true;
+  window.addEventListener('wheel', (e) => {
+    overPhoto = !!e.target.closest?.('.card-image');
+  }, { capture: true, passive: true });
+  ['touchstart', 'keydown'].forEach((type) => {
+    window.addEventListener(type, () => { overPhoto = true; }, { capture: true, passive: true });
+  });
+  const controller = {
+    ...stepper,
+    canScrollDown: () => overPhoto && stepper.canScrollDown(),
+    canScrollUp: () => overPhoto && stepper.canScrollUp(),
+  };
+
+  // The hand-over from the hero: while the page moves, the photos rise a little faster than it
+  // and the text darkens from grey (is-in); leaving back up to a section above reverses it.
+  // A page opened (or restored) at this section is already in: until the first snap, whether
   // the section fills most of the screen once it shows
   const opened = new IntersectionObserver(([entry]) => {
     if (entry.intersectionRatio >= 0.5) block.classList.add('is-in');
@@ -133,7 +150,7 @@ function stepCards(block, cards) {
   });
 
   block.classList.add('is-stepped');
-  attachToSnap(section, stepper, () => {
+  attachToSnap(section, controller, () => {
     // no snap engine after all: the rows, scrolling natively
     block.classList.remove('is-stepped');
     section.classList.add('no-snap');
