@@ -5,6 +5,8 @@ import {
   captchaLoader, captchaRequired, resolveApiBase, callApi,
 } from '../../scripts/utils/web-api.js';
 import { fetchPlaceholders } from '../../scripts/utils/common.js';
+import { imageSrc } from '../../scripts/utils/block-picture.js';
+import { moveInstrumentation } from '../../scripts/scripts.js';
 import { markReferral } from '../../scripts/utils/referral.js';
 import { getAttribution } from '../../scripts/utils/attribution.js';
 import {
@@ -172,7 +174,9 @@ export default async function decorate(block) {
   // itself, so its section leaves the snap (set before section snap starts; register-form.css),
   // and a swipe rests on its edges before moving on, so it's seen in full (data-snap-rest)
   const section = block.closest('.section');
-  if (booking && section && window.matchMedia('(width < 900px)').matches
+  // Community style: the card over its section's photo; on phones it is taller than a screen too
+  const community = block.classList.contains('community');
+  if ((booking || community) && section && window.matchMedia('(width < 900px)').matches
     && !document.querySelector('[data-aue-resource]')) {
     section.classList.add('no-snap');
     section.dataset.snapRest = '';
@@ -180,6 +184,10 @@ export default async function decorate(block) {
   const bookingModule = booking ? Promise.all([
     loadCSS(`${window.hlx.codeBasePath}/blocks/register-form/register-form-booking.css`),
     import('./register-form-booking.js'),
+  ]).then(([, mod]) => mod.default) : null;
+  const communityModule = community ? Promise.all([
+    loadCSS(`${window.hlx.codeBasePath}/blocks/register-form/register-form-community.css`),
+    import('./register-form-community.js'),
   ]).then(([, mod]) => mod.default) : null;
   const placeholders = await fetchPlaceholders();
   const ph = (key, fallback) => placeholders[key] || fallback;
@@ -221,11 +229,16 @@ export default async function decorate(block) {
     if (link && !h && !img && row.textContent.trim() === link.textContent.trim()) {
       redirectFromField = link.getAttribute('href') || '';
     } else if (img) {
-      // createOptimizedPicture keeps only the path: for this site's own raster images only
-      const { origin, pathname } = new URL(img.src, window.location.href);
+      // createOptimizedPicture keeps only the path: for this site's own raster images only (a
+      // /drafts/ placeholder referenced on an aem.page / aem.live host is this code's copy)
+      const src = imageSrc(img.src);
+      const { origin, pathname } = new URL(src, window.location.href);
       picture = origin === window.location.origin && !/\.svg$/i.test(pathname)
-        ? createOptimizedPicture(img.src, img.alt || '', false, [{ width: '750' }])
+        ? createOptimizedPicture(src, img.alt || '', false, [{ width: '750' }])
         : img.closest('picture') || img;
+      // the Universal Editor's image field stays on the image shown
+      const shown = picture.querySelector?.('img') || picture;
+      if (shown !== img) moveInstrumentation(img, shown);
     } else if (h) {
       // "Heading & Intro" cell: a heading (normalised to <h2>) and an intro <p>
       if (h.tagName === 'H2') {
@@ -1123,6 +1136,7 @@ export default async function decorate(block) {
   } else {
     setScreen('fields');
   }
+  if (communityModule) (await communityModule)(block);
 
   // formView: once the form has been at least half visible for 1s
   if ('IntersectionObserver' in window) {

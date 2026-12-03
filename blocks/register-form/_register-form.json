@@ -138,11 +138,12 @@
           "component": "select",
           "name": "classes",
           "label": "Style",
-          "description": "Default: registration form. Booking: dealer quote request (email optional) with OTP and Request Sent pop-ups; the Decorative Image is the map.",
+          "description": "Default: registration form. Booking: dealer quote request (email optional) with OTP and Request Sent pop-ups; the Decorative Image is the map. Community: the form in a white card over the Decorative Image, beside the section's own text.",
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
-            { "name": "Booking", "value": "booking" }
+            { "name": "Booking", "value": "booking" },
+            { "name": "Community", "value": "community" }
           ]
         }
       ]

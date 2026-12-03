@@ -1,0 +1,367 @@
+/* Register Form "Community" style (/jsw/community), loaded by register-form.js only when the style
+   is used (register-form-community.js). The default form in a white card over the Decorative Image,
+   which fills the section behind the section's own text. Desktop after the 1280 × 720 design;
+   phones put the text over the card, and the section grows with them (register-form.js). */
+
+main > .section:has(> .register-form-wrapper > .block.community) {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  gap: 2rem;
+  padding: 6.5rem 1.25rem 2.5rem;
+  color: var(--color-white);
+
+  > .default-content-wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  > .register-form-wrapper {
+    max-width: none;
+    padding: 0;
+    background: none;
+  }
+
+  .default-content-wrapper {
+    .eyebrow {
+      margin: 0 0 1rem;
+      font-family: var(--font-family-base);
+      font-weight: var(--font-weight-medium);
+      font-size: 0.75rem;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .title {
+      margin: 0;
+      color: inherit;
+      font-family: var(--font-family-display);
+      font-weight: var(--font-weight-medium);
+      font-size: 1.3125rem;
+      line-height: 1.2;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+    }
+
+    .text {
+      margin: 1rem 0 0;
+      color: rgb(255 255 255 / 85%);
+      font-family: var(--font-family-base);
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+  }
+
+  /* desktop: the text on the left and the card on the right, both from 143px down */
+  @media (width >= 900px) {
+    grid-template-columns: minmax(0, 1fr) 29rem;
+    align-items: start;
+    column-gap: 2rem;
+    padding: 8.9375rem 4rem 2rem;
+
+    .default-content-wrapper {
+      .eyebrow {
+        font-size: 0.8125rem;
+      }
+
+      /* the design's break after the first sentence (AEM's Title keeps no line break) */
+      .title {
+        max-width: 37rem;
+        font-size: 2.5rem;
+        line-height: 1.2;
+      }
+
+      .text {
+        margin-top: 1.25rem;
+      }
+    }
+  }
+}
+
+main > .section > .register-form-wrapper > .block.community {
+  --cf-ink: #121212;
+
+  /* the default form's dark palette, light for the white card */
+  --rf-field-bg: #f3f3f3;
+  --rf-muted: #666;
+  --rf-placeholder: #8c8c8c;
+  --rf-notice: #8c8c8c;
+  --rf-notice-mobile: #8c8c8c;
+  --rf-consent-text: var(--cf-ink);
+  --rf-change-number-text: #666;
+  --rf-error: #c62828;
+  --rf-error-bg: rgb(198 40 40 / 6%);
+  --rf-error-border: rgb(198 40 40 / 45%);
+
+  display: block;
+  height: auto;
+  background: none;
+  color: var(--cf-ink);
+
+  &[data-aue-resource] {
+    height: auto;
+  }
+
+  /* the photo behind the whole section (the section is its positioned box) */
+  .media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    margin: 0;
+    border-radius: 0;
+
+    img {
+      object-position: center 18%;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgb(0 0 0 / 35%), rgb(0 0 0 / 0%) 55%),
+        linear-gradient(180deg, rgb(0 0 0 / 10%) 30%, rgb(0 0 0 / 70%));
+    }
+  }
+
+  /* the card */
+  .content {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 1.75rem 1.25rem 1.5rem;
+    overflow: visible;
+    border-radius: 1.25rem;
+    background: var(--color-white);
+  }
+
+  /* the card's own width, not the default form's column */
+  .heading,
+  .intro,
+  .form,
+  .notice,
+  .back {
+    width: auto;
+    max-width: none;
+  }
+
+  .heading {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-medium);
+    font-size: 1.25rem;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+
+  .intro {
+    margin: 0 0 1.25rem;
+    color: var(--rf-muted);
+    font-family: var(--font-family-base);
+    font-weight: var(--font-weight-medium);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+
+  .fields:not([hidden]),
+  .row {
+    gap: 0.75rem;
+  }
+
+  .field {
+    gap: 0.375rem;
+  }
+
+  .input {
+    height: 3rem;
+    padding: 0 1rem;
+    border-radius: 0.5rem;
+    color: var(--cf-ink);
+    font-size: 1rem;
+
+    &:focus {
+      border-color: var(--cf-ink);
+    }
+
+    &:autofill {
+      -webkit-text-fill-color: var(--cf-ink);
+      caret-color: var(--cf-ink);
+      box-shadow: inset 0 0 0 1000px var(--rf-field-bg);
+    }
+
+    /* stylelint-disable-next-line property-no-vendor-prefix, selector-no-vendor-prefix */
+    &:-webkit-autofill {
+      -webkit-text-fill-color: var(--cf-ink);
+      caret-color: var(--cf-ink);
+      box-shadow: inset 0 0 0 1000px var(--rf-field-bg);
+    }
+  }
+
+  .input.code {
+    flex-basis: 4rem;
+  }
+
+  .float {
+    left: 1rem;
+    font-size: 0.625rem;
+  }
+
+  .field.is-filled,
+  .field:focus-within {
+    .float {
+      top: 0.75rem;
+    }
+
+    .input:not(.code) {
+      padding-top: 0.875rem;
+    }
+  }
+
+  .error {
+    font-size: 0.75rem;
+  }
+
+  .field:has(.consent) {
+    margin-top: 0.75rem;
+  }
+
+  .consent {
+    gap: 0.625rem;
+    color: var(--cf-ink);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
+
+  .consent-check {
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.0625rem;
+    border: 1px solid #bfbfbf;
+    border-radius: 0.25rem;
+
+    &:checked {
+      background: var(--cf-ink);
+      border-color: var(--cf-ink);
+    }
+
+    &:checked::after {
+      width: 0.25rem;
+      height: 0.5rem;
+      margin-top: 0.0625rem;
+      border-color: var(--color-white);
+      border-width: 0 0.125rem 0.125rem 0;
+    }
+
+    &:focus-visible {
+      outline-color: var(--cf-ink);
+    }
+  }
+
+  /* the design's quiet white button, kept findable by a hairline and a tint on hover */
+  .submit {
+    min-width: 0;
+    height: 2.75rem;
+    margin-top: 0.5rem;
+    padding: 0 1.5rem;
+    border: 1px solid #e3e3e3;
+    border-radius: 0.5rem;
+    background: var(--color-white);
+    color: var(--cf-ink);
+    font-size: 0.875rem;
+    letter-spacing: 0.02em;
+
+    &:hover:not(:disabled) {
+      background: var(--rf-field-bg);
+    }
+
+    &:disabled {
+      background: var(--rf-field-bg);
+      color: var(--rf-placeholder);
+    }
+  }
+
+  .notice {
+    margin-top: 1.25rem;
+    color: var(--rf-notice);
+    opacity: 1;
+    font-size: 0.625rem;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+
+  /* the code and success screens, on white */
+  .otp-box {
+    color: var(--cf-ink);
+
+    &:focus {
+      border-color: var(--cf-ink);
+    }
+  }
+
+  .check,
+  .back-home {
+    background: var(--cf-ink);
+    color: var(--color-white);
+  }
+
+  .back-home:hover {
+    background: #333;
+  }
+
+  .success-text {
+    color: var(--rf-muted);
+  }
+
+  @media (width >= 900px) {
+    /* within the screen: when error lines lengthen it, the card scrolls inside itself (as the
+       default form's panel) */
+    .content {
+      max-height: calc(100svh - 10.4375rem);
+      padding: 2.25rem 2.25rem 2rem;
+      overflow-y: auto;
+    }
+
+    .heading {
+      font-size: 1.5rem;
+    }
+
+    .input {
+      font-size: 0.875rem;
+    }
+
+    .input.code {
+      flex-basis: 3.5rem;
+    }
+
+    /* pincode and mobile share a row, as the design's single third row (the mobile wider, for
+       its +91 box) */
+    .fields:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      align-items: start;
+
+      > * {
+        grid-column: 1 / -1;
+      }
+
+      > .field:has(.input[name='pincode']) {
+        grid-column: 1;
+      }
+
+      > .field:has(.input[name='mobile']) {
+        grid-column: 2;
+      }
+    }
+
+    .submit {
+      justify-self: start;
+    }
+  }
+}
