@@ -157,6 +157,70 @@ main > .section > .hero-wrapper > .block.community-slides {
     }
   }
 
+  /* desktop, after the 1280 × 720 design: the counter and heading from 326px down, the text
+     under the heading's left edge */
+  @media (width >= 1200px) {
+    .counter {
+      top: 20.375rem;
+      left: 4rem;
+      width: 3.875rem;
+      font-weight: var(--font-weight-medium);
+      font-size: 2rem;
+      line-height: 125%;
+      letter-spacing: -0.04em;
+      text-transform: uppercase;
+
+      /* "2/3" runs a hair past the 62px box: never onto a second line */
+      white-space: nowrap;
+    }
+
+    .copy {
+      padding-left: 16.25rem;
+    }
+
+    .title {
+      top: 20.375rem;
+      right: auto;
+      left: 16.25rem;
+      width: 29.125rem;
+      font-weight: var(--font-weight-medium);
+      font-size: 2.5rem;
+      line-height: 120%;
+      letter-spacing: 0.01em;
+      translate: none;
+    }
+
+    .text {
+      width: 20.375rem;
+      max-width: none;
+      font-weight: var(--font-weight-medium);
+      font-size: 0.75rem;
+      line-height: 150%;
+      letter-spacing: 0;
+    }
+
+    /* the design's heights and tops are text boxes trimmed to the caps and baseline */
+    @supports (text-box: trim-both cap alphabetic) {
+      .counter,
+      .title,
+      .text {
+        text-box: trim-both cap alphabetic;
+      }
+
+      .counter {
+        height: 1.4375rem;
+      }
+
+      .title {
+        height: 4.8125rem;
+      }
+
+      .text {
+        height: 2.8125rem;
+      }
+    }
+  }
+
   /* Paged (hero-community-slides.js): the slides stacked in one screen. The one showing sits in
      place; the next waits below and rises over it; the one before has drifted up under it. Only
      the slides either side of the one showing are drawn (hidden once moved away) */
