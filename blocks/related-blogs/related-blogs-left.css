@@ -469,6 +469,39 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
   }
 }
 
+/* the community page (its Community hero), desktop after its 1280 × 720 design: the heading
+   561 wide on two 40px lines, the button sized to its label as the dealer page's */
+@media (width >= 1200px) {
+  main:has(.hero.community) > .section > .related-blogs-wrapper > .block.related-blogs.left {
+    .related-blogs-heading {
+      width: 35.0625rem;
+      max-width: none;
+      height: 5rem;
+      margin: 0;
+      font-family: var(--font-family-display);
+      font-weight: var(--font-weight-medium);
+      font-size: 2rem;
+      line-height: 125%;
+      letter-spacing: -0.04em;
+      text-transform: uppercase;
+    }
+
+    a.related-blogs-view-all.button:any-link {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: fit-content;
+      min-width: 0;
+      height: 3rem;
+      padding: 0.1875rem 2rem 0.25rem;
+      border-radius: 0.5rem;
+      white-space: nowrap;
+    }
+  }
+}
+
 /* Universal Editor: its canvas grows to fit the page, so no size here may follow the screen's
    height (it would grow with the canvas, without end): the frame follows the width only */
 body:has([data-aue-resource]) main > .section:has(> .related-blogs-wrapper > .related-blogs.left) {
