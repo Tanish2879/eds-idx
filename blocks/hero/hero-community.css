@@ -223,7 +223,7 @@ main > .section > .hero-wrapper > .block.community {
     position: relative;
     z-index: 1;
     filter: blur(0.5rem);
-    transition: filter 0.6s var(--ch-ease-step);
+    transition: filter 0.6s var(--ch-ease-step), opacity 0.45s var(--ch-ease-step) 0.15s;
 
     /* the paragraphs a gap apart (in the text's em) rather than by adjacency, which the
        document editor's per-paragraph wrappers break */
@@ -262,17 +262,6 @@ main > .section > .hero-wrapper > .block.community {
     transition-delay: calc(var(--l) * 0.35s + var(--c) * 15ms);
   }
 
-  /* the hand-over to the next section (hero-community.js): every line dims right to left as the
-     page moves on, and lights again left to right, all lines at once, on the way back */
-  &.is-handoff .line.is-lit .char {
-    transition-delay: calc(var(--c) * 15ms);
-  }
-
-  &.is-leaving .line.is-lit .char {
-    color: rgb(255 255 255 / 28%);
-    transition-delay: calc(0.15s + (var(--n) - 1 - var(--c)) * 15ms);
-  }
-
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -307,9 +296,15 @@ main > .section > .hero-wrapper > .block.community {
       transform: translateY(-1.5rem);
     }
 
+    /* hidden once faded: its backdrop blur would otherwise be redrawn, unseen, as the page moves */
     .event {
+      visibility: hidden;
       opacity: 0;
       filter: blur(0.75rem);
+      transition:
+        opacity 0.6s var(--ch-ease-step),
+        filter 0.6s var(--ch-ease-step),
+        visibility 0s linear 0.6s;
     }
 
     .statement {
@@ -319,8 +314,36 @@ main > .section > .hero-wrapper > .block.community {
       transition: opacity 0.6s var(--ch-ease-step), transform 0.6s var(--ch-ease-step);
     }
 
+    /* its own layer on phones, ready for the hand-over below */
     .statement-text {
       filter: none;
+      will-change: opacity;
+    }
+  }
+
+  /* The hand-over to the next section (hero-community.js). Phones: the text dims as one layer
+     (white at 28%, as unlit), so nothing repaints while the page moves. Desktop: every line dims
+     right to left, and lights again left to right, all lines at once, on the way back */
+  &.is-leaving .statement-text {
+    opacity: 0.28;
+  }
+
+  @media (width >= 900px) {
+    &.is-statement .statement-text {
+      will-change: auto;
+    }
+
+    &.is-leaving .statement-text {
+      opacity: 1;
+    }
+
+    &.is-handoff .line.is-lit .char {
+      transition-delay: calc(var(--c) * 15ms);
+    }
+
+    &.is-leaving .line.is-lit .char {
+      color: rgb(255 255 255 / 28%);
+      transition-delay: calc(0.15s + (var(--n) - 1 - var(--c)) * 15ms);
     }
   }
 

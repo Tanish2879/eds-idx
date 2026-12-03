@@ -92,9 +92,19 @@ function stepCards(block, cards) {
       card.style.setProperty('--o', Math.sign(i - step));
       card.classList.toggle('is-active', i === step);
       card.classList.toggle('is-past', i < step);
+      // only the photos either side of the one showing are drawn (cards-community.css)
+      card.classList.toggle('is-near', Math.abs(i - step) <= 1);
     });
   };
   show(0);
+  // decode the photos once loaded, while the page is idle, so a hand-over or a step never waits
+  // on it in its first frames
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+  block.querySelectorAll('.card-img').forEach((img) => {
+    const decode = () => idle(() => img.decode().catch(() => {}));
+    if (img.complete) decode();
+    else img.addEventListener('load', decode, { once: true });
+  });
   const stepper = createGestureStepper({
     count: cards.length,
     current: () => step,

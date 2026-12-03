@@ -274,7 +274,6 @@ main > .section > .cards-wrapper > .block.community {
 
       > * {
         opacity: 0.3;
-        transition: opacity var(--cc-page);
       }
     }
 
@@ -282,10 +281,15 @@ main > .section > .cards-wrapper > .block.community {
       margin-top: auto;
     }
 
+    /* only the card showing fades its text in on the way in (the others are hidden anyway) */
     .is-active .card-body {
       opacity: 1;
       pointer-events: auto;
       transition: opacity 0.5s var(--cc-ease) 0.1s;
+
+      > * {
+        transition: opacity var(--cc-page);
+      }
     }
 
     /* arrived: the photos in place, the text dark */
@@ -297,6 +301,22 @@ main > .section > .cards-wrapper > .block.community {
       .card-body > * {
         opacity: 1;
       }
+    }
+
+    /* the photos either side of the one showing are the ones a step moves: their layers are
+       ready before it starts; the rest, off screen, aren't drawn (hidden once a step has moved
+       them away, shown at once when one moves them back in) */
+    .is-near .card-image {
+      will-change: transform;
+    }
+
+    .card:not(.is-near) .card-image {
+      visibility: hidden;
+      transition:
+        transform 0.8s var(--cc-ease),
+        translate var(--cc-page),
+        opacity 0.5s var(--cc-ease),
+        visibility 0s linear 0.8s;
     }
   }
 }
