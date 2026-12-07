@@ -21,8 +21,8 @@ const SETTLE_MS = 2100;
 // a step's transition (hero-community.css): the statement over the hero; lighting the text
 // takes a line every LINE_STAGGER_MS, its letters CHAR_MS apart (as --l and --c there)
 const STEP_MS = 650;
-const LINE_STAGGER_MS = 350;
-const CHAR_MS = 15;
+const LINE_STAGGER_MS = 100;
+const CHAR_MS = 10;
 
 // a cell's image, authored as an <img> or as the plain link AEM delivers for an asset it can't
 // resolve; a placeholder under a /drafts/ folder then comes from this repository (as cards.js)
