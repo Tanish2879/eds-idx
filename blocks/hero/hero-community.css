@@ -192,7 +192,7 @@ main > .section > .hero-wrapper > .block.community {
     }
   }
 
-  /* the statement: rises over the hero, which blurs behind it; one line turns white per step */
+  /* the statement: pops up over the hero, which blurs behind it; then it turns white */
   .statement {
     position: absolute;
     z-index: 2;
@@ -205,9 +205,9 @@ main > .section > .hero-wrapper > .block.community {
     text-align: center;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(2.5rem);
+    transform: translateY(0.5rem);
     transition:
-      opacity 0.6s var(--ch-ease-step),
+      opacity 0.45s var(--ch-ease-step),
       transform 0.6s var(--ch-ease-step),
       visibility 0s linear 0.6s;
 
@@ -307,17 +307,22 @@ main > .section > .hero-wrapper > .block.community {
         visibility 0s linear 0.6s;
     }
 
+    /* the pop-up (as the reference): all lines at once, fading in evenly through the step as
+       the copy leaves, soft until near its end, then sharp and settled (still grey) */
     .statement {
       opacity: 1;
       visibility: visible;
       transform: none;
-      transition: opacity 0.6s var(--ch-ease-step), transform 0.6s var(--ch-ease-step);
+      transition:
+        opacity 0.5s linear 0.05s, /* the reference's even fade */
+        transform 0.6s var(--ch-ease-step) 0.05s;
     }
 
     /* its own layer on phones, ready for the hand-over below */
     .statement-text {
       filter: none;
       will-change: opacity;
+      transition: filter 0.45s var(--ch-ease-step) 0.05s, opacity 0.45s var(--ch-ease-step) 0.15s;
     }
   }
 
