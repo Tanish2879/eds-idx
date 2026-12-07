@@ -259,7 +259,7 @@ main > .section > .hero-wrapper > .block.community {
   /* the text turns white line after line (--l), each letter by letter, left to right (--c) */
   .line.is-lit .char {
     color: var(--color-white);
-    transition-delay: calc(var(--l) * 0.35s + var(--c) * 15ms);
+    transition-delay: calc(var(--l) * 0.1s + var(--c) * 10ms);
   }
 
   .visually-hidden {
@@ -338,7 +338,7 @@ main > .section > .hero-wrapper > .block.community {
     }
 
     &.is-handoff .line.is-lit .char {
-      transition-delay: calc(var(--c) * 15ms);
+      transition-delay: calc(var(--c) * 10ms);
     }
 
     &.is-leaving .line.is-lit .char {
