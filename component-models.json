@@ -1382,6 +1382,14 @@
                 },
                 "community-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
             }
           ]
         },
@@ -1434,6 +1442,14 @@
                 },
                 "community-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
             }
           ]
         },
@@ -1444,15 +1460,15 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1.",
+        "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1. Experience Center: a short line, Heading 1, a paragraph, 2 links.",
         "value": ""
       },
       {
         "component": "richtext",
         "valueType": "string",
         "name": "manifesto",
-        "label": "Scroll Manifesto (Editorial, Intro and Community)",
-        "description": "Editorial, Intro and Community only. Appears on scroll; Community: it turns white on the next scroll.",
+        "label": "Scroll Manifesto",
+        "description": "Editorial, Intro, Community, Experience Center. Appears on scroll; the last two light it up on the next.",
         "value": ""
       },
       {
@@ -1573,6 +1589,14 @@
                 },
                 "community-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
             }
           ]
         }
@@ -1581,7 +1605,7 @@
         "component": "select",
         "name": "classes",
         "label": "Style",
-        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card.",
+        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card.",
         "value": "",
         "options": [
           {
@@ -1631,6 +1655,10 @@
           {
             "name": "Community Slides",
             "value": "community-slides"
+          },
+          {
+            "name": "Experience Center",
+            "value": "experience-center"
           }
         ]
       },
@@ -1701,6 +1729,14 @@
                 },
                 "community-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
             }
           ]
         },
@@ -1725,17 +1761,58 @@
         ]
       },
       {
-        "component": "text",
-        "valueType": "string",
-        "name": "eventLabel",
-        "label": "Event Label (Community)",
-        "description": "Community only. The card's title beside the accent dot. No card when empty.",
+        "component": "select",
+        "name": "classes_event",
+        "label": "Upcoming Event",
+        "description": "Experience Center only. The card on the right: none, one event, or a list of events.",
         "condition": {
           "===": [
             {
               "var": "classes"
             },
-            "community"
+            "experience-center"
+          ]
+        },
+        "value": "",
+        "options": [
+          {
+            "name": "No event card",
+            "value": ""
+          },
+          {
+            "name": "Single upcoming event",
+            "value": "upcoming"
+          },
+          {
+            "name": "Upcoming events list",
+            "value": "agenda"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "eventLabel",
+        "label": "Event Label",
+        "description": "Community, Experience Center. The card's label beside the accent dot.",
+        "condition": {
+          "or": [
+            {
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "community"
+              ]
+            },
+            {
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
+            }
           ]
         }
       },
@@ -1763,13 +1840,25 @@
         "valueType": "string",
         "name": "eventImage",
         "label": "Event Image",
-        "description": "Community only. Optional. The photo on the right of the card.",
+        "description": "Community, Experience Center. The event photo on the card. Optional.",
         "condition": {
-          "===": [
+          "or": [
             {
-              "var": "classes"
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "community"
+              ]
             },
-            "community"
+            {
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
+            }
           ]
         },
         "multi": false
@@ -1781,11 +1870,23 @@
         "label": "Event Image Alt Text",
         "description": "Describe the event photo for screen readers.",
         "condition": {
-          "===": [
+          "or": [
             {
-              "var": "classes"
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "community"
+              ]
             },
-            "community"
+            {
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
+            }
           ]
         }
       },
@@ -1794,13 +1895,40 @@
         "valueType": "string",
         "name": "eventLink",
         "label": "Event Link",
-        "description": "Community only. Optional. Makes the whole card a link to the event page.",
+        "description": "Community, Experience Center (single event). Optional. Makes the card a link.",
+        "condition": {
+          "or": [
+            {
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "community"
+              ]
+            },
+            {
+              "===": [
+                {
+                  "var": "classes"
+                },
+                "experience-center"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "eventCopy",
+        "label": "Event Card Text",
+        "description": "Experience Center. One event: date, heading, place. List: bulleted titles (line break, then date), a link.",
         "condition": {
           "===": [
             {
               "var": "classes"
             },
-            "community"
+            "experience-center"
           ]
         }
       }

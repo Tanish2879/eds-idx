@@ -68,7 +68,7 @@
           "name": "thumbnail",
           "label": "Video Thumbnail (Desktop)",
           "description": "Optional. Image shown until the video plays. Product: the Watch the film card image. Dealer: the product card image.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] },
           "multi": false
         },
         {
@@ -77,7 +77,7 @@
           "name": "mobileThumbnail",
           "label": "Video Thumbnail (Mobile)",
           "description": "Optional. Only used for a video on mobile. Uses the desktop thumbnail if empty.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] },
           "multi": false
         },
         {
@@ -85,15 +85,15 @@
           "valueType": "string",
           "name": "text",
           "label": "Text",
-          "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1.",
+          "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1. Experience Center: a short line, Heading 1, a paragraph, 2 links.",
           "value": ""
         },
         {
           "component": "richtext",
           "valueType": "string",
           "name": "manifesto",
-          "label": "Scroll Manifesto (Editorial, Intro and Community)",
-          "description": "Editorial, Intro and Community only. Appears on scroll; Community: it turns white on the next scroll.",
+          "label": "Scroll Manifesto",
+          "description": "Editorial, Intro, Community, Experience Center. Appears on scroll; the last two light it up on the next.",
           "value": ""
         },
         {
@@ -128,13 +128,13 @@
           "name": "videoControls",
           "label": "Enable Video Control",
           "description": "Shows mute and pause buttons when the background is a video.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "intro"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "product"] }, { "!==": [{ "var": "classes" }, "dealer"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] }
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "intro"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "product"] }, { "!==": [{ "var": "classes" }, "dealer"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] }
         },
         {
           "component": "select",
           "name": "classes",
           "label": "Style",
-          "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card.",
+          "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card.",
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
@@ -148,7 +148,8 @@
             { "name": "Product", "value": "product" },
             { "name": "Dealer", "value": "dealer" },
             { "name": "Community", "value": "community" },
-            { "name": "Community Slides", "value": "community-slides" }
+            { "name": "Community Slides", "value": "community-slides" },
+            { "name": "Experience Center", "value": "experience-center" }
           ]
         },
         {
@@ -180,7 +181,7 @@
           "name": "classes_align",
           "label": "Heading Position",
           "description": "Moves the heading only; text and buttons keep the style's layout. Default follows the style.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] },
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
@@ -190,12 +191,25 @@
           ]
         },
         {
+          "component": "select",
+          "name": "classes_event",
+          "label": "Upcoming Event",
+          "description": "Experience Center only. The card on the right: none, one event, or a list of events.",
+          "condition": { "===": [{ "var": "classes" }, "experience-center"] },
+          "value": "",
+          "options": [
+            { "name": "No event card", "value": "" },
+            { "name": "Single upcoming event", "value": "upcoming" },
+            { "name": "Upcoming events list", "value": "agenda" }
+          ]
+        },
+        {
           "component": "text",
           "valueType": "string",
           "name": "eventLabel",
-          "label": "Event Label (Community)",
-          "description": "Community only. The card's title beside the accent dot. No card when empty.",
-          "condition": { "===": [{ "var": "classes" }, "community"] }
+          "label": "Event Label",
+          "description": "Community, Experience Center. The card's label beside the accent dot.",
+          "condition": { "or": [{ "===": [{ "var": "classes" }, "community"] }, { "===": [{ "var": "classes" }, "experience-center"] }] }
         },
         {
           "component": "text",
@@ -214,8 +228,8 @@
           "valueType": "string",
           "name": "eventImage",
           "label": "Event Image",
-          "description": "Community only. Optional. The photo on the right of the card.",
-          "condition": { "===": [{ "var": "classes" }, "community"] },
+          "description": "Community, Experience Center. The event photo on the card. Optional.",
+          "condition": { "or": [{ "===": [{ "var": "classes" }, "community"] }, { "===": [{ "var": "classes" }, "experience-center"] }] },
           "multi": false
         },
         {
@@ -224,15 +238,23 @@
           "name": "eventImageAlt",
           "label": "Event Image Alt Text",
           "description": "Describe the event photo for screen readers.",
-          "condition": { "===": [{ "var": "classes" }, "community"] }
+          "condition": { "or": [{ "===": [{ "var": "classes" }, "community"] }, { "===": [{ "var": "classes" }, "experience-center"] }] }
         },
         {
           "component": "aem-content",
           "valueType": "string",
           "name": "eventLink",
           "label": "Event Link",
-          "description": "Community only. Optional. Makes the whole card a link to the event page.",
-          "condition": { "===": [{ "var": "classes" }, "community"] }
+          "description": "Community, Experience Center (single event). Optional. Makes the card a link.",
+          "condition": { "or": [{ "===": [{ "var": "classes" }, "community"] }, { "===": [{ "var": "classes" }, "experience-center"] }] }
+        },
+        {
+          "component": "richtext",
+          "valueType": "string",
+          "name": "eventCopy",
+          "label": "Event Card Text",
+          "description": "Experience Center. One event: date, heading, place. List: bulleted titles (line break, then date), a link.",
+          "condition": { "===": [{ "var": "classes" }, "experience-center"] }
         }
       ]
     },

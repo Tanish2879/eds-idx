@@ -1481,6 +1481,22 @@ export default async function decorate(block) {
     block.classList.add('community-slides');
   }
 
+  // likewise "experience-center", pushed as "experience center"
+  if (block.classList.contains('experience') && block.classList.contains('center')) {
+    block.classList.remove('experience', 'center');
+    block.classList.add('experience-center');
+  }
+
+  // Experience Center: its own layout, event card and scroll steps (hero-experience-center.js)
+  if (block.classList.contains('experience-center')) {
+    const [, { default: decorateExperienceCenter }] = await Promise.all([
+      loadCSS(`${window.hlx.codeBasePath}/blocks/hero/hero-experience-center.css`),
+      import('./hero-experience-center.js'),
+    ]);
+    decorateExperienceCenter(block);
+    return;
+  }
+
   // Community: its own fields, layout and scroll steps (hero-community.js), none of the Hero's
   if (block.classList.contains('community')) {
     const [, { default: decorateCommunity }] = await Promise.all([
