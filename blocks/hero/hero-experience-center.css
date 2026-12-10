@@ -1,0 +1,583 @@
+/* Hero "Experience Center" style, loaded by hero.js only when the style is used
+   (hero-experience-center.js). Desktop after the 1280 × 720 design; phones stack the event card
+   under the header and the copy at the foot. */
+
+/* full-bleed: the section's wrapper drops its page width and gutters */
+main > .section > .hero-wrapper:has(> .block.experience-center) {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+
+/* without the snap engine the statement is a second screen below the first */
+main > .section:has(> .hero-wrapper > .block.experience-center.is-static) {
+  height: auto;
+}
+
+main > .section > .hero-wrapper > .block.experience-center {
+  --ec-ease-step: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+  --ec-ink: #121212;
+  --ec-glass: rgb(255 255 255 / 12%);
+
+  /* the base hero (hero.css) is a padded flex box: this lays out itself */
+  position: relative;
+  display: block;
+  align-items: normal;
+  box-sizing: content-box;
+  height: 100%;
+  min-height: 30rem;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-family: var(--font-family-base);
+  text-align: left;
+
+  /* Universal Editor: each screen a fixed 56.25rem, as its canvas grows with screen units */
+  &[data-aue-resource] {
+    height: auto;
+    min-height: 0;
+  }
+
+  &::after {
+    content: none;
+  }
+
+  .scene {
+    position: relative;
+    height: 100%;
+  }
+
+  .media {
+    position: absolute;
+    inset: 0;
+
+    picture {
+      display: block;
+      height: 100%;
+    }
+
+    /* a shade where the copy sits */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(0deg, rgb(0 0 0 / 65%), rgb(0 0 0 / 0%) 45%),
+        linear-gradient(90deg, rgb(0 0 0 / 30%), rgb(0 0 0 / 0%) 55%);
+    }
+  }
+
+  .photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* the copy at the foot; the scene's parts fade and drift up when the statement comes in */
+  .copy,
+  .event {
+    transition: opacity 0.6s var(--ec-ease-step), transform 0.6s var(--ec-ease-step);
+  }
+
+  .copy {
+    position: absolute;
+    z-index: 1;
+    right: 1.25rem;
+    bottom: 2.5rem;
+    left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .eyebrow {
+    margin: 0 0 0.75rem;
+    font-weight: var(--font-weight-medium);
+    font-size: 0.75rem;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  /* 12em: breaks after "A place to" (AEM's headings keep no line break) */
+  .title {
+    max-width: 12em;
+    margin: 0;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-medium);
+    font-size: 1.75rem;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .text {
+    max-width: 22rem;
+    margin: 0.75rem 0 0;
+    color: rgb(255 255 255 / 85%);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .action {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 3rem;
+    padding: 0.1875rem 1.5rem 0.25rem;
+    border: 1px solid rgb(255 255 255 / 60%);
+    border-radius: 0.5rem;
+    color: var(--color-white);
+    font-weight: var(--font-weight-regular);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s;
+
+    &:hover {
+      background-color: rgb(255 255 255 / 12%);
+      color: var(--color-white);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-white);
+      outline-offset: 3px;
+    }
+  }
+
+  .action.is-primary {
+    border-color: var(--color-white);
+    background-color: var(--color-white);
+    color: var(--color-black);
+
+    &:hover {
+      background-color: rgb(255 255 255 / 85%);
+      color: var(--color-black);
+    }
+  }
+
+  /* the event card (Upcoming Event): frosted, under the header on phones */
+  .event {
+    position: absolute;
+    z-index: 1;
+    top: 6rem;
+    right: 1.25rem;
+    left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 0.625rem;
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 1.25rem;
+    background: var(--ec-glass);
+    color: inherit;
+    text-decoration: none;
+    backdrop-filter: blur(1.25rem) saturate(1.2);
+  }
+
+  a.event:hover {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .event-media {
+    position: relative;
+    flex: none;
+    height: 9rem;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 8%);
+
+    picture,
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .event-label {
+    position: absolute;
+    top: 0.625rem;
+    left: 0.625rem;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.375rem;
+    background: rgb(0 0 0 / 35%);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+
+    &::before {
+      content: '';
+      flex: 0 0 auto;
+      width: 0.4375rem;
+      height: 0.4375rem;
+      border-radius: 50%;
+      background: var(--color-accent);
+    }
+  }
+
+  .event-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    padding: 0.875rem 0.5rem 0.375rem;
+  }
+
+  .event-when,
+  .event-place {
+    margin: 0;
+    color: rgb(255 255 255 / 70%);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .event-title {
+    margin: 0.375rem 0 0;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-medium);
+    font-size: 1.125rem;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .event-place {
+    margin-top: 0.625rem;
+  }
+
+  /* the list: a short photo, then each event's title and date */
+  &.agenda {
+    .event-media {
+      height: 5.5rem;
+    }
+
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .event-list .event-title {
+      margin: 0;
+      font-family: var(--font-family-base);
+      font-size: 0.875rem;
+      line-height: 1.3;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .event-list .event-when {
+      margin-top: 0.125rem;
+      color: rgb(255 255 255 / 60%);
+    }
+  }
+
+  .event-more {
+    align-self: flex-start;
+    margin-top: 1rem;
+    color: rgb(255 255 255 / 80%);
+    font-size: 0.6875rem;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    text-transform: uppercase;
+
+    &:hover {
+      color: var(--color-white);
+      text-decoration: underline;
+    }
+  }
+
+  /* the statement: pops up on white over the scene, then lights up (as the Community hero) */
+  .statement {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0 1.25rem;
+    background: var(--color-white);
+    color: var(--ec-ink);
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.45s var(--ec-ease-step),
+      visibility 0s linear 0.6s;
+  }
+
+  .statement-text {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1.35em;
+    font-size: 1.125rem;
+    filter: blur(0.125rem);
+    transition: filter 0.6s var(--ec-ease-step);
+
+    p {
+      margin: 0;
+      font-family: var(--font-family-display);
+      font-weight: var(--font-weight-regular);
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+    }
+  }
+
+  /* every word rises from below its own baseline into place, clipped by its mask */
+  .mask {
+    display: inline-block;
+    overflow: clip;
+    vertical-align: top;
+  }
+
+  .word {
+    display: inline-block;
+    white-space: nowrap;
+    transition: transform 0.45s var(--ec-ease-step);
+  }
+
+  &:not(.is-statement, .is-static) .word {
+    transform: translateY(105%);
+  }
+
+  .char {
+    color: rgb(18 18 18 / 25%);
+    transition: color 0.12s linear;
+  }
+
+  /* the text darkens line after line (--l), each letter left to right (--c) */
+  .line.is-lit .char {
+    color: var(--ec-ink);
+    transition-delay: calc(var(--l) * 0.1s + var(--c) * 10ms);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  &.is-statement {
+    .copy {
+      opacity: 0;
+      transform: translateY(-1.5rem);
+    }
+
+    .event {
+      opacity: 0;
+    }
+
+    /* the white comes in with the step; the words rise at once (as the Community hero's) */
+    .statement {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.45s var(--ec-ease-step);
+    }
+
+    .word {
+      transform: none;
+      transition: transform 0.5s cubic-bezier(0.2, 0.4, 0.8, 0.8);
+    }
+
+    .statement-text {
+      filter: none;
+      transition: filter 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  /* editor and reduced motion: the statement as a second screen, lit */
+  &.is-static {
+    height: auto;
+
+    .scene {
+      height: 100svh;
+      min-height: 30rem;
+    }
+
+    .statement {
+      position: relative;
+      min-height: 100svh;
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .statement-text {
+      filter: none;
+    }
+
+    &[data-aue-resource] .scene,
+    &[data-aue-resource] .statement {
+      height: auto;
+      min-height: 56.25rem;
+    }
+  }
+
+  @media (width >= 900px) {
+    /* the design's framing: closer in on the building, its logo left of centre */
+    .media .photo {
+      transform: scale(1.6);
+      transform-origin: 0 100%;
+    }
+
+    .copy {
+      right: 3.5rem;
+      bottom: 3.5rem;
+      left: 4rem;
+    }
+
+    .eyebrow {
+      margin-bottom: 1.25rem;
+      font-size: 0.875rem;
+    }
+
+    .title {
+      font-size: 2.5rem;
+      line-height: 1.2;
+    }
+
+    .text {
+      max-width: 30rem;
+      margin-top: 1.25rem;
+      font-size: 1rem;
+    }
+
+    .actions {
+      margin-top: 1.75rem;
+    }
+
+    .action {
+      flex: none;
+      min-width: 9.25rem;
+      padding: 0.1875rem 2rem 0.25rem;
+    }
+
+    /* with a card, the copy keeps clear of it */
+    &:is(.upcoming, .agenda) .copy {
+      right: 30rem;
+    }
+
+    /* no event card: the buttons at the bottom right (Check events, then Book a visit) */
+    &:not(.upcoming, .agenda) {
+      .copy {
+        display: grid;
+        grid-template-columns: minmax(0, 36rem) auto;
+        justify-content: space-between;
+        align-items: end;
+
+        > * {
+          grid-column: 1;
+        }
+      }
+
+      .actions {
+        flex-direction: row-reverse;
+        grid-row: 1 / span 3;
+        grid-column: 2;
+        align-self: end;
+        margin-top: 0;
+      }
+    }
+
+    /* the card: 23rem wide, 3.25rem from the right, its foot 2.25rem above the screen's */
+    .event {
+      inset: auto 3.25rem 2.25rem auto;
+      width: 23rem;
+      height: min(32rem, calc(100% - 9rem));
+      padding: 0.75rem;
+    }
+
+    .event-media {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 0;
+    }
+
+    .event-label {
+      top: 0.75rem;
+      left: 0.75rem;
+    }
+
+    .event-body {
+      flex: none;
+      padding: 1rem 0.5rem 0.5rem;
+    }
+
+    .event-when,
+    .event-place {
+      font-size: 0.8125rem;
+    }
+
+    .event-title {
+      margin-top: 0.5rem;
+      font-size: 1.5rem;
+    }
+
+    .event-place {
+      margin-top: 0.75rem;
+    }
+
+    &.agenda {
+      .event-media {
+        flex: none;
+        height: 9.25rem;
+      }
+
+      .event-body {
+        flex: 1 1 auto;
+        padding-top: 1.25rem;
+      }
+
+      .event-list {
+        gap: 1.125rem;
+      }
+
+      .event-more {
+        margin-top: auto;
+      }
+    }
+
+    .statement-text {
+      font-size: 1.875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .copy,
+    .event,
+    .statement,
+    .word,
+    .char {
+      transition: none;
+    }
+  }
+}
