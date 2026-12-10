@@ -311,6 +311,14 @@ main > .section > .hero-wrapper > .block.experience-center {
     }
   }
 
+  /* the editor's hint for an empty list */
+  .event-note {
+    margin: 0;
+    color: rgb(255 255 255 / 70%);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
   /* the statement: pops up on white over the scene, then lights up (as the Community hero) */
   .statement {
     position: absolute;

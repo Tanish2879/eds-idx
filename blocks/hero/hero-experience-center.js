@@ -78,6 +78,38 @@ function buildCopy(cell) {
   return copy;
 }
 
+// The list's events: a bulleted list (each item's first line its title, the rest its date), else
+// a heading per event, dated by the paragraph just above it (as one event is written) or below it
+function listEvents(cell) {
+  if (!cell) return [];
+  const lis = [...cell.querySelectorAll('li')];
+  if (lis.length) {
+    return lis.map((li) => {
+      const [title = '', ...rest] = li.innerHTML.split(/<br\s*\/?>/i);
+      return { title, when: rest.join(' ') };
+    });
+  }
+  const events = [];
+  let before = null;
+  let open = null;
+  [...cell.children].forEach((el) => {
+    if (/^H[1-6]$/.test(el.tagName)) {
+      open = { title: el.innerHTML, when: before?.innerHTML || '' };
+      events.push(open);
+      before = null;
+      if (open.when) open = null;
+    } else if (el.tagName === 'P' && el.textContent.trim() && !el.querySelector('a')) {
+      if (open) {
+        open.when = el.innerHTML;
+        open = null;
+      } else {
+        before = el;
+      }
+    }
+  });
+  return events;
+}
+
 // The event card. One event: the date (above the heading), the heading, the place. A list: each
 // item's first line is its title, the rest its date; a link after the list is See all events.
 function buildEvent(block, {
@@ -108,15 +140,21 @@ function buildEvent(block, {
   if (list) {
     const items = document.createElement('ul');
     items.className = 'event-list';
-    cell?.querySelectorAll('li').forEach((li) => {
-      const [title = '', ...rest] = li.innerHTML.split(/<br\s*\/?>/i);
+    listEvents(cell).forEach(({ title, when }) => {
       const item = document.createElement('li');
       item.innerHTML = '<p class="event-title"></p><p class="event-when"></p>';
       item.firstChild.innerHTML = title.trim();
-      item.lastChild.innerHTML = rest.join(' ').trim();
+      item.lastChild.innerHTML = when.trim();
       items.append(item);
     });
     body.append(items);
+    // the editor only: say how to fill an empty list
+    if (!items.children.length && document.querySelector('[data-aue-resource]')) {
+      const note = document.createElement('p');
+      note.className = 'event-note';
+      note.textContent = 'Add the events in Event Card Text: a bulleted list (title, line break, date) or a heading with its date per event.';
+      body.append(note);
+    }
     const more = [...(cell?.querySelectorAll('a[href]') || [])].find((a) => !a.closest('li'));
     if (more) {
       more.className = 'event-more';

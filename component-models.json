@@ -1922,7 +1922,7 @@
         "valueType": "string",
         "name": "eventCopy",
         "label": "Event Card Text",
-        "description": "Experience Center. One event: date, heading, place. List: bulleted titles (line break, then date), a link.",
+        "description": "Experience Center. One event: date, heading, place. List: a date and heading per event (or bullets), then a link.",
         "condition": {
           "===": [
             {
