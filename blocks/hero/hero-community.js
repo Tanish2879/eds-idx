@@ -159,7 +159,11 @@ function buildStatement(cell) {
           word.append(char);
           col += 1;
         });
-        line.append(word);
+        // the word rises into place inside its own mask (hero-community.css), wherever it wraps
+        const mask = document.createElement('span');
+        mask.className = 'mask';
+        mask.append(word);
+        line.append(mask);
       });
     });
     if (line.textContent.trim()) lines.push(line);

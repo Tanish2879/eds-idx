@@ -473,6 +473,9 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
    561 wide on two 40px lines, the button sized to its label as the dealer page's */
 @media (width >= 1200px) {
   main:has(.hero.community) > .section > .related-blogs-wrapper > .block.related-blogs.left {
+    /* the head to the cards: they start 284 down the frame */
+    gap: 3.625rem;
+
     .related-blogs-heading {
       width: 35.0625rem;
       max-width: none;
@@ -498,6 +501,57 @@ main .related-blogs.left a.related-blogs-view-all.button:any-link:focus-visible 
       padding: 0.1875rem 2rem 0.25rem;
       border-radius: 0.5rem;
       white-space: nowrap;
+    }
+
+    /* the cards: 1128 wide from 284, 64 in; three 365.33 × 374 cards 16 apart */
+    .related-blogs-cards {
+      gap: 1rem;
+      width: 70.5rem;
+      max-width: 100%;
+      height: 23.375rem;
+    }
+
+    .related-blogs-card {
+      height: 23.375rem;
+    }
+
+    /* the card's 24 above its photo and 32 under it are its link's (hover and focus cover them) */
+    .related-blogs-card-link {
+      gap: 2rem;
+      padding-top: 1.5rem;
+    }
+
+    .related-blogs-card-top {
+      gap: 1rem;
+      height: 4.875rem;
+    }
+
+    .related-blogs-card-title {
+      margin: 0;
+      font-family: var(--font-family-base);
+      font-weight: var(--font-weight-medium);
+      font-size: 1.25rem;
+      line-height: 130%;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .related-blogs-card-desc {
+      height: 3rem;
+      margin: 0;
+      font-family: var(--font-family-base);
+      font-weight: var(--font-weight-regular);
+      font-size: 0.875rem;
+      line-height: 115%;
+      letter-spacing: -0.01em;
+    }
+
+    /* the title's height is its text box trimmed to the caps and baseline */
+    @supports (text-box: trim-both cap alphabetic) {
+      .related-blogs-card-title {
+        height: 0.875rem;
+        text-box: trim-both cap alphabetic;
+      }
     }
   }
 }
