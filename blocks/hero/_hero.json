@@ -42,7 +42,7 @@
           "name": "image",
           "label": "Background Image or Video (Desktop)",
           "required": true,
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] },
           "multi": false
         },
         {
@@ -51,7 +51,7 @@
           "name": "mobileImage",
           "label": "Background Image or Video (Mobile)",
           "description": "Optional. Uses the desktop one if empty.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] },
           "multi": false
         },
         {
@@ -59,7 +59,7 @@
           "valueType": "string",
           "name": "imageAlt",
           "label": "Image Alt Text",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community-slides"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] },
           "value": ""
         },
         {
@@ -68,7 +68,7 @@
           "name": "thumbnail",
           "label": "Video Thumbnail (Desktop)",
           "description": "Optional. Image shown until the video plays. Product: the Watch the film card image. Dealer: the product card image.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] },
           "multi": false
         },
         {
@@ -77,7 +77,7 @@
           "name": "mobileThumbnail",
           "label": "Video Thumbnail (Mobile)",
           "description": "Optional. Only used for a video on mobile. Uses the desktop thumbnail if empty.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] },
           "multi": false
         },
         {
@@ -93,7 +93,7 @@
           "valueType": "string",
           "name": "manifesto",
           "label": "Scroll Manifesto",
-          "description": "Editorial, Intro, Community, Experience Center. Appears on scroll; the last two light it up on the next.",
+          "description": "Editorial, Intro, Community, Experience Center (and Slides). Appears on scroll, then lights up.",
           "value": ""
         },
         {
@@ -128,13 +128,13 @@
           "name": "videoControls",
           "label": "Enable Video Control",
           "description": "Shows mute and pause buttons when the background is a video.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "intro"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "product"] }, { "!==": [{ "var": "classes" }, "dealer"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] }
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "carousel"] }, { "!==": [{ "var": "classes" }, "intro"] }, { "!==": [{ "var": "classes" }, "statement"] }, { "!==": [{ "var": "classes" }, "tech-slides"] }, { "!==": [{ "var": "classes" }, "product"] }, { "!==": [{ "var": "classes" }, "dealer"] }, { "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] }
         },
         {
           "component": "select",
           "name": "classes",
           "label": "Style",
-          "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card.",
+          "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card. Experience Center Slides: up to 3 slides, then the Manifesto.",
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
@@ -149,7 +149,8 @@
             { "name": "Dealer", "value": "dealer" },
             { "name": "Community", "value": "community" },
             { "name": "Community Slides", "value": "community-slides" },
-            { "name": "Experience Center", "value": "experience-center" }
+            { "name": "Experience Center", "value": "experience-center" },
+            { "name": "Experience Center Slides", "value": "experience-slides" }
           ]
         },
         {
@@ -181,7 +182,7 @@
           "name": "classes_align",
           "label": "Heading Position",
           "description": "Moves the heading only; text and buttons keep the style's layout. Default follows the style.",
-          "condition": { "and": [{ "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }] },
+          "condition": { "and": [{ "!==": [{ "var": "classes" }, "community"] }, { "!==": [{ "var": "classes" }, "community-slides"] }, { "!==": [{ "var": "classes" }, "experience-center"] }, { "!==": [{ "var": "classes" }, "experience-slides"] }] },
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
@@ -312,7 +313,7 @@
           "valueType": "string",
           "name": "text",
           "label": "Text",
-          "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides: heading, then one paragraph.",
+          "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides, Experience Center Slides: heading, then one paragraph.",
           "value": ""
         },
         {

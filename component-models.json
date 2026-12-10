@@ -1243,6 +1243,14 @@
                 },
                 "community-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
+              ]
             }
           ]
         },
@@ -1287,6 +1295,14 @@
                 },
                 "community-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
+              ]
             }
           ]
         },
@@ -1329,6 +1345,14 @@
                   "var": "classes"
                 },
                 "community-slides"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
               ]
             }
           ]
@@ -1390,6 +1414,14 @@
                 },
                 "experience-center"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
+              ]
             }
           ]
         },
@@ -1450,6 +1482,14 @@
                 },
                 "experience-center"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
+              ]
             }
           ]
         },
@@ -1468,7 +1508,7 @@
         "valueType": "string",
         "name": "manifesto",
         "label": "Scroll Manifesto",
-        "description": "Editorial, Intro, Community, Experience Center. Appears on scroll; the last two light it up on the next.",
+        "description": "Editorial, Intro, Community, Experience Center (and Slides). Appears on scroll, then lights up.",
         "value": ""
       },
       {
@@ -1597,6 +1637,14 @@
                 },
                 "experience-center"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
+              ]
             }
           ]
         }
@@ -1605,7 +1653,7 @@
         "component": "select",
         "name": "classes",
         "label": "Style",
-        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card.",
+        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card. Experience Center Slides: up to 3 slides, then the Manifesto.",
         "value": "",
         "options": [
           {
@@ -1659,6 +1707,10 @@
           {
             "name": "Experience Center",
             "value": "experience-center"
+          },
+          {
+            "name": "Experience Center Slides",
+            "value": "experience-slides"
           }
         ]
       },
@@ -1736,6 +1788,14 @@
                   "var": "classes"
                 },
                 "experience-center"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-slides"
               ]
             }
           ]
@@ -1988,7 +2048,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides: heading, then one paragraph.",
+        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides, Experience Center Slides: heading, then one paragraph.",
         "value": ""
       },
       {

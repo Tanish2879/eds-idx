@@ -1,0 +1,362 @@
+/* Hero "Experience Center Slides" style, loaded by hero.js only when the style is used
+   (hero-experience-slides.js): full-screen photo slides with a heading and a paragraph at the foot
+   and the slides' thumbnails at the bottom right, then the Manifesto on white. Desktop after the
+   1280 × 720 design. */
+
+main > .section:has(> .hero-wrapper > .block.experience-slides) {
+  background-color: var(--color-black);
+}
+
+/* full-bleed: the section's wrapper drops its page width and gutters */
+main > .section > .hero-wrapper:has(> .block.experience-slides) {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+
+main > .section > .hero-wrapper > .block.experience-slides {
+  --es-ease: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+  --es-step: 1.1s var(--es-ease);
+  --es-ink: #121212;
+
+  /* how far a slide drifts up as the next one covers it (as Community Slides) */
+  --es-drift: -30%;
+
+  /* the base hero (hero.css) is a padded flex box a screen tall: this lays out itself */
+  position: relative;
+  display: block;
+  align-items: normal;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-family: var(--font-family-base);
+  text-align: left;
+
+  &::after {
+    content: none;
+  }
+
+  /* the editor and reduced motion: the slides and the statement one under the other, a screen
+     each (in the editor a fixed 56.25rem, as its canvas grows with screen units) */
+  .slide {
+    position: relative;
+    height: 100svh;
+    min-height: 30rem;
+    overflow: hidden;
+  }
+
+  .media {
+    position: absolute;
+    inset: 0;
+
+    picture {
+      display: block;
+      height: 100%;
+    }
+
+    /* a shade where the copy sits */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(0deg, rgb(0 0 0 / 60%), rgb(0 0 0 / 0%) 45%),
+        linear-gradient(90deg, rgb(0 0 0 / 25%), rgb(0 0 0 / 0%) 55%);
+    }
+  }
+
+  .photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* the copy at the foot */
+  .copy {
+    position: absolute;
+    z-index: 1;
+    right: 1.25rem;
+    bottom: 2.5rem;
+    left: 1.25rem;
+  }
+
+  /* 12em: "Stay for a" / "coffee" and the like, as the design breaks them */
+  .title {
+    max-width: 12em;
+    margin: 0;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-medium);
+    font-size: 1.75rem;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .text {
+    max-width: 21rem;
+    margin: 0.75rem 0 0;
+    color: rgb(255 255 255 / 85%);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  /* the thumbnails: a dark tray, the slide showing outlined and bright */
+  .thumbs {
+    position: absolute;
+    z-index: 1;
+    top: 6rem;
+    right: 1.25rem;
+    display: none;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0.25rem;
+    border-radius: 0.625rem;
+    background: rgb(0 0 0 / 45%);
+    list-style: none;
+  }
+
+  .thumb {
+    box-sizing: border-box;
+    width: 2.5rem;
+    height: 2.5rem;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    opacity: 0.55;
+    transition: opacity 0.4s var(--es-ease), border-color 0.4s var(--es-ease);
+
+    picture,
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .thumb.is-active {
+    border-color: var(--color-white);
+    opacity: 1;
+  }
+
+  /* the statement: pops up on white over the last slide, then lights up (as the Community hero) */
+  .statement {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100svh;
+    overflow: hidden;
+    padding: 0 1.25rem;
+    background: var(--color-white);
+    color: var(--es-ink);
+    text-align: center;
+  }
+
+  .statement-text {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1.35em;
+
+    /* small enough on a phone for "Made to be looked at." to keep to one line */
+    font-size: 1.1875rem;
+
+    p {
+      margin: 0;
+      font-family: var(--font-family-display);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.2;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+    }
+  }
+
+  /* every word rises from below its own baseline into place, clipped by its mask */
+  .mask {
+    display: inline-block;
+    overflow: clip;
+    vertical-align: top;
+  }
+
+  .word {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .char {
+    color: rgb(18 18 18 / 25%);
+    transition: color 0.12s linear;
+  }
+
+  /* the text darkens line after line (--l), each letter left to right (--c) */
+  .line.is-lit .char {
+    color: var(--es-ink);
+    transition-delay: calc(var(--l) * 0.1s + var(--c) * 10ms);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* the editor: each screen a fixed 56.25rem */
+  &[data-aue-resource] {
+    .slide,
+    .statement {
+      height: 56.25rem;
+      min-height: 0;
+    }
+  }
+
+  /* Paged (hero-experience-slides.js): the slides stacked in one screen. The one showing sits in
+     place; the next waits below and rises over it; the one before has drifted up under it. Only
+     the slides either side of the one showing are drawn (hidden once moved away). Then the
+     statement comes in over the last slide */
+  &.is-paged {
+    height: 100%;
+    overflow: hidden;
+
+    .slides {
+      position: relative;
+      height: 100%;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      height: auto;
+      min-height: 0;
+      transform: translateY(100%);
+      transition: transform var(--es-step);
+    }
+
+    .slide.is-active {
+      transform: none;
+    }
+
+    .slide.is-past {
+      transform: translateY(var(--es-drift));
+    }
+
+    .slide.is-near {
+      will-change: transform;
+    }
+
+    .slide:not(.is-near) {
+      visibility: hidden;
+      transition: transform var(--es-step), visibility 0s linear 1.1s;
+    }
+
+    .thumbs {
+      display: flex;
+      transition: opacity 0.6s var(--es-ease);
+    }
+
+    .statement {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      min-height: 0;
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        opacity 0.45s var(--es-ease),
+        visibility 0s linear 0.6s;
+    }
+
+    .statement-text {
+      filter: blur(0.125rem);
+      transition: filter 0.6s var(--es-ease);
+    }
+
+    .word {
+      transform: translateY(105%);
+      transition: transform 0.45s var(--es-ease);
+    }
+
+    /* the pop-up: the white comes in with the step; the words rise at once (as the Community
+       hero's, fitted to its reference) */
+    &.is-statement {
+      .thumbs {
+        opacity: 0;
+      }
+
+      .statement {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.45s var(--es-ease);
+      }
+
+      .statement-text {
+        filter: none;
+        transition: filter 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .word {
+        transform: none;
+        transition: transform 0.5s cubic-bezier(0.2, 0.4, 0.8, 0.8);
+      }
+    }
+  }
+
+  @media (width >= 600px) {
+    .statement-text {
+      font-size: 1.75rem;
+    }
+  }
+
+  @media (width >= 900px) {
+    .copy {
+      right: auto;
+      bottom: 3.5rem;
+      left: 4rem;
+    }
+
+    .title {
+      font-size: 2.5rem;
+      line-height: 1.2;
+    }
+
+    .text {
+      max-width: 26rem;
+      margin-top: 1.25rem;
+      font-size: 1rem;
+    }
+
+    /* at the bottom right, level with the copy's foot */
+    .thumbs {
+      top: auto;
+      right: 3.5rem;
+      bottom: 3.5rem;
+    }
+
+    .thumb {
+      width: 3rem;
+      height: 3rem;
+    }
+
+    .statement-text {
+      font-size: 2.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slide,
+    .thumb,
+    .statement,
+    .word,
+    .char {
+      transition: none;
+    }
+  }
+}
