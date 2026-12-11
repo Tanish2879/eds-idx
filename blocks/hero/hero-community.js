@@ -5,7 +5,7 @@
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture as picture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
-import clipText, { clipString } from '../../scripts/utils/clip-text.js';
+import clipText, { clipString, guardEditable } from '../../scripts/utils/clip-text.js';
 
 // the Hero's rows in model order (_hero.json); alt texts merge into their images
 const FIELDS = [
@@ -25,8 +25,8 @@ const STEP_MS = 650;
 const LINE_STAGGER_MS = 100;
 const CHAR_MS = 10;
 // the fields' character limits (as their _hero.json descriptions; Event Label and Event Details
-// are also the editor's maxLength): longer text, such as content pushed past the editor's
-// check, is shown cut there with "..." (the editor shows it whole)
+// are also the editor's maxLength): longer text is shown cut there with "...", in Universal
+// Editor's canvas too (scripts/utils/clip-text.js)
 const LIMITS = {
   eyebrow: 30, title: 40, manifesto: 130, eventLabel: 24, eventDetails: 140,
 };
@@ -288,8 +288,6 @@ export default function decorateCommunity(block) {
   const image = imageOf(imageCell);
   const firstSection = !block.closest('.section')?.previousElementSibling;
   const editing = document.querySelector('[data-aue-resource]');
-  // limits apply before layout, so the lines the animations split are the cut ones
-  const limit = (el, max) => !editing && clipText(el, max);
 
   const media = document.createElement('div');
   media.className = 'media';
@@ -302,15 +300,13 @@ export default function decorateCommunity(block) {
     moveInstrumentation(textCell, intro);
     const heading = textCell.querySelector('h1, h2, h3, h4, h5, h6');
     [...textCell.children].forEach((el) => {
-      if (el === heading) {
-        el.classList.add('title');
-        limit(el, LIMITS.title);
-      } else if (el.tagName === 'P' && el.textContent.trim()) {
-        el.classList.add('eyebrow');
-        limit(el, LIMITS.eyebrow);
-      }
+      if (el === heading) el.classList.add('title');
+      else if (el.tagName === 'P' && el.textContent.trim()) el.classList.add('eyebrow');
     });
     intro.append(...textCell.childNodes);
+    // cut once in the element with the field's instrumentation, so editing in place gets it whole
+    clipText(intro.querySelector('.title'), LIMITS.title);
+    intro.querySelectorAll('.eyebrow').forEach((el) => clipText(el, LIMITS.eyebrow));
   }
 
   const parts = [media, intro];
@@ -319,8 +315,8 @@ export default function decorateCommunity(block) {
     const link = linkCell?.querySelector('a[href]')?.getAttribute('href') || '';
     const details = detailsCell?.textContent.trim() || '';
     parts.push(buildEvent(
-      editing ? label : clipString(label, LIMITS.eventLabel),
-      editing ? details : clipString(details, LIMITS.eventDetails),
+      clipString(label, LIMITS.eventLabel),
+      clipString(details, LIMITS.eventDetails),
       imageOf(eventImageCell),
       link,
     ));
@@ -328,9 +324,13 @@ export default function decorateCommunity(block) {
   const scene = document.createElement('div');
   scene.className = 'scene';
   scene.append(...parts);
-  if (statementCell?.textContent.trim()) limit(statementCell, LIMITS.manifesto);
-  const { statement, lines } = statementCell?.textContent.trim()
-    ? buildStatement(statementCell) : {};
+  // the Manifesto is cut before it is split into lines: the animation's lines are the cut ones;
+  // in the editor its lines' element is the one edited in place, with the whole text
+  const wholeManifesto = statementCell?.innerHTML;
+  const hasManifesto = !!statementCell?.textContent.trim();
+  const manifestoCut = hasManifesto && clipText(statementCell, LIMITS.manifesto);
+  const { statement, lines } = hasManifesto ? buildStatement(statementCell) : {};
+  if (manifestoCut) guardEditable(statement.querySelector('.statement-text'), wholeManifesto);
   block.replaceChildren(scene, ...(statement ? [statement] : []));
 
   const skip = editing

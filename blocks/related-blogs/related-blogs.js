@@ -101,8 +101,9 @@ function placeViewAll(block, list) {
 export default async function decorate(block) {
   const [headingRow, rootRow, indexRow, showRow, viewAllRow, viewAllLabelRow] = [...block.children];
   const editing = onAuthor();
-  // on the Community page's published view only: the editor keeps the whole text
-  const limits = !editing && onCommunityPage() ? COMMUNITY_LIMITS : null;
+  // on the Community page only, published and in the editor's canvas (these texts aren't edited
+  // in place: the heading and label in the Properties Panel, the cards in their feed)
+  const limits = onCommunityPage() ? COMMUNITY_LIMITS : null;
   const clip = (text, key) => (limits && text ? clipString(text, limits[key]) : text);
   const headingText = clip(cellVal(headingRow), 'heading') || 'More Articles';
   const root = cellVal(rootRow) || '';

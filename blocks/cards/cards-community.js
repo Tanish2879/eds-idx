@@ -47,9 +47,9 @@ function photoCell(li) {
   first.replaceChildren(pic);
 }
 
-// the text: the line above the heading is the label, the rest under it the copy; on the
-// published page each is cut to its character limit (LIMITS, as the _cards.json description)
-function textCell(li, editing) {
+// the text: the line above the heading is the label, the rest under it the copy; each is cut to
+// its character limit (LIMITS, as the _cards.json description), in the editor's canvas too
+function textCell(li) {
   const body = li.querySelector(':scope > .card-body');
   const heading = body?.querySelector('h1, h2, h3, h4, h5, h6');
   if (!heading) return;
@@ -63,7 +63,6 @@ function textCell(li, editing) {
     }
     if (el.textContent.trim()) el.classList.add(afterHeading ? 'card-copy' : 'card-label');
   });
-  if (editing) return;
   clipText([...body.querySelectorAll('.card-label')], LIMITS.label);
   clipText(heading, LIMITS.title);
   clipText([...body.querySelectorAll('.card-copy')], LIMITS.copy);
@@ -159,7 +158,7 @@ export default function decorateCommunity(block, ul) {
   const editing = document.querySelector('[data-aue-resource]');
   cards.forEach((li) => {
     photoCell(li);
-    textCell(li, editing);
+    textCell(li);
   });
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (cards.length > 1 && !editing && !reduce) stepCards(block, cards);

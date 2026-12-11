@@ -83,11 +83,9 @@ function buildSlide(row, i, count) {
     textCell.querySelectorAll('p').forEach((p) => {
       if (p.textContent.trim()) p.classList.add('text');
     });
-    // the published page only: the editor keeps the whole text
-    if (!document.querySelector('[data-aue-resource]')) {
-      clipText(heading, LIMITS.title);
-      clipText([...textCell.querySelectorAll('.text')], LIMITS.text);
-    }
+    // in the editor's canvas too: editing in place gets the whole text (clip-text.js)
+    clipText(heading, LIMITS.title);
+    clipText([...textCell.querySelectorAll('.text')], LIMITS.text);
     content.append(textCell);
   }
   slide.append(media, content);
