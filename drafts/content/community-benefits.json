@@ -1,0 +1,27 @@
+{
+  "total": 3,
+  "offset": 0,
+  "limit": 3,
+  "columns": ["path", "title", "description", "image"],
+  "data": [
+    {
+      "path": "/jsw/register-form",
+      "title": "First in line",
+      "description": "You hear about everything before it goes public, you get a place before it opens up, and the invitations we don’t announce come to you.",
+      "image": "/drafts/content/images/community-benefit-first-in-line.jpg"
+    },
+    {
+      "path": "/jsw/register-form",
+      "title": "One calendar",
+      "description": "Everything JSW runs, in one place. Route, time, city, what to bring and who’s already going, updated for members first.",
+      "image": "/drafts/content/images/community-benefit-one-calendar.jpg"
+    },
+    {
+      "path": "/jsw/register-form",
+      "title": "Answers",
+      "description": "A forum where owners answer owners. Charging, tyres, service, routes. The things a brochure won’t tell you and a call centre can’t.",
+      "image": "/drafts/content/images/community-benefit-answers.jpg"
+    }
+  ],
+  ":type": "sheet"
+}

@@ -1251,6 +1251,14 @@
                 },
                 "experience-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
+              ]
             }
           ]
         },
@@ -1303,6 +1311,14 @@
                 },
                 "experience-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
+              ]
             }
           ]
         },
@@ -1353,6 +1369,14 @@
                   "var": "classes"
                 },
                 "experience-slides"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
               ]
             }
           ]
@@ -1422,6 +1446,14 @@
                 },
                 "experience-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
+              ]
             }
           ]
         },
@@ -1489,6 +1521,14 @@
                   "var": "classes"
                 },
                 "experience-slides"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
               ]
             }
           ]
@@ -1645,6 +1685,14 @@
                 },
                 "experience-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
+              ]
             }
           ]
         }
@@ -1653,7 +1701,7 @@
         "component": "select",
         "name": "classes",
         "label": "Style",
-        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card. Experience Center Slides: up to 3 slides, then the Manifesto.",
+        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card. Experience Center Slides: up to 3 slides, then the Manifesto. Experience Center Tour: up to 5 photos crossfading in one screen.",
         "value": "",
         "options": [
           {
@@ -1711,6 +1759,10 @@
           {
             "name": "Experience Center Slides",
             "value": "experience-slides"
+          },
+          {
+            "name": "Experience Center Tour",
+            "value": "experience-tour"
           }
         ]
       },
@@ -1797,6 +1849,14 @@
                 },
                 "experience-slides"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-tour"
+              ]
             }
           ]
         },
@@ -1817,6 +1877,39 @@
           {
             "name": "Right",
             "value": "align-right"
+          }
+        ]
+      },
+      {
+        "component": "select",
+        "name": "classes_closeup",
+        "label": "Close-up Photos",
+        "description": "Experience Center Tour only. The camera moves in with the first caption and holds for these photos.",
+        "condition": {
+          "===": [
+            {
+              "var": "classes"
+            },
+            "experience-tour"
+          ]
+        },
+        "value": "",
+        "options": [
+          {
+            "name": "First photo",
+            "value": ""
+          },
+          {
+            "name": "First 2 photos",
+            "value": "closeup2"
+          },
+          {
+            "name": "First 3 photos",
+            "value": "closeup3"
+          },
+          {
+            "name": "None",
+            "value": "closeupnone"
           }
         ]
       },
@@ -2048,7 +2141,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides, Experience Center Slides: heading, then one paragraph.",
+        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides, Experience Center Slides: heading, then one paragraph. Experience Center Tour: heading, 2 paragraphs; empty keeps the one before.",
         "value": ""
       },
       {
