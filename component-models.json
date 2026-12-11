@@ -649,7 +649,7 @@
         "name": "text",
         "value": "",
         "label": "Text",
-        "description": "Pillars: label, heading, text. Timeline: heading, text, italic location. Roller: heading, text. Features: title, short line, then the pop-up detail.",
+        "description": "Pillars: label, heading, text. Timeline: heading, text, italic location. Roller: heading, text. Features: title, short line, then the pop-up detail. Community: label (30 characters), heading (40), text (160).",
         "valueType": "string"
       }
     ]
@@ -1444,7 +1444,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1.",
+        "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line (up to 30 characters), Heading 1 (40).",
         "value": ""
       },
       {
@@ -1452,7 +1452,7 @@
         "valueType": "string",
         "name": "manifesto",
         "label": "Scroll Manifesto (Editorial, Intro and Community)",
-        "description": "Editorial, Intro and Community only. Appears on scroll; Community: it turns white on the next scroll.",
+        "description": "Editorial, Intro and Community only. Appears on scroll; Community: it turns white on the next scroll, up to 130 characters.",
         "value": ""
       },
       {
@@ -1729,7 +1729,11 @@
         "valueType": "string",
         "name": "eventLabel",
         "label": "Event Label (Community)",
-        "description": "Community only. The card's title beside the accent dot. No card when empty.",
+        "description": "Community only. The card's title beside the accent dot, up to 24 characters. No card when empty.",
+        "validation": {
+          "maxLength": 24,
+          "customErrorMsg": "Use 24 characters or fewer."
+        },
         "condition": {
           "===": [
             {
@@ -1860,7 +1864,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides: heading, then one paragraph.",
+        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides: heading (up to 40 characters), then one paragraph (160).",
         "value": ""
       },
       {
@@ -2262,6 +2266,7 @@
         "valueType": "string",
         "name": "heading",
         "label": "Heading",
+        "description": "On the Community page: up to 60 characters.",
         "value": "More Articles"
       },
       {
@@ -2306,7 +2311,7 @@
         "valueType": "string",
         "name": "viewAllLabel",
         "label": "View All Label (Optional)",
-        "description": "Text of the View all button, e.g. View all news. No button when empty."
+        "description": "Text of the View all button, e.g. View all news. No button when empty. Community page: up to 24 characters."
       },
       {
         "component": "select",

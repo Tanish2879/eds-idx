@@ -6,12 +6,15 @@
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture, imageSrc } from '../../scripts/utils/block-picture.js';
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+import clipText from '../../scripts/utils/clip-text.js';
 
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
 // a card change (cards-community.css: the photos' transform, the text's cross-fade)
 const STEP_MS = 800;
 // the photo shows at most 504px wide (cards-community.css): 1200 keeps it sharp at 2x
 const SIZES = [{ media: '(min-width: 900px)', width: '1200' }, { width: '750' }];
+// each card's character limits: the label, the heading, the copy under it (all paragraphs)
+const LIMITS = { label: 30, title: 40, copy: 160 };
 
 function picture(src, alt) {
   const pic = blockPicture(imageSrc(src), alt, false, SIZES);
@@ -44,8 +47,9 @@ function photoCell(li) {
   first.replaceChildren(pic);
 }
 
-// the text: the line above the heading is the label, the rest under it the copy
-function textCell(li) {
+// the text: the line above the heading is the label, the rest under it the copy; on the
+// published page each is cut to its character limit (LIMITS, as the _cards.json description)
+function textCell(li, editing) {
   const body = li.querySelector(':scope > .card-body');
   const heading = body?.querySelector('h1, h2, h3, h4, h5, h6');
   if (!heading) return;
@@ -59,6 +63,10 @@ function textCell(li) {
     }
     if (el.textContent.trim()) el.classList.add(afterHeading ? 'card-copy' : 'card-label');
   });
+  if (editing) return;
+  clipText([...body.querySelectorAll('.card-label')], LIMITS.label);
+  clipText(heading, LIMITS.title);
+  clipText([...body.querySelectorAll('.card-copy')], LIMITS.copy);
 }
 
 // One card per scroll gesture: the photos move as a strip (the next one waiting smaller below,
@@ -148,11 +156,11 @@ export default function decorateCommunity(block, ul) {
   // a tall list of rows: its section scrolls natively instead of snapping a screen at a time
   block.closest('.section')?.classList.add('no-snap');
   const cards = [...ul.querySelectorAll(':scope > .card')];
+  const editing = document.querySelector('[data-aue-resource]');
   cards.forEach((li) => {
     photoCell(li);
-    textCell(li);
+    textCell(li, editing);
   });
-  const editing = document.querySelector('[data-aue-resource]');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (cards.length > 1 && !editing && !reduce) stepCards(block, cards);
 }

@@ -78,7 +78,7 @@
           "name": "text",
           "value": "",
           "label": "Text",
-          "description": "Pillars: label, heading, text. Timeline: heading, text, italic location. Roller: heading, text. Features: title, short line, then the pop-up detail.",
+          "description": "Pillars: label, heading, text. Timeline: heading, text, italic location. Roller: heading, text. Features: title, short line, then the pop-up detail. Community: label (30 characters), heading (40), text (160).",
           "valueType": "string"
         }
       ]

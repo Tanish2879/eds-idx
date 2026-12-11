@@ -6,8 +6,11 @@
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
 import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+import clipText from '../../scripts/utils/clip-text.js';
 
 const MAX_SLIDES = 3;
+// a slide text's character limits (as the Hero Slide Text description): heading, paragraph(s)
+const LIMITS = { title: 40, text: 160 };
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
 // a slide change (hero-community-slides.css)
 const STEP_MS = 1100;
@@ -80,6 +83,11 @@ function buildSlide(row, i, count) {
     textCell.querySelectorAll('p').forEach((p) => {
       if (p.textContent.trim()) p.classList.add('text');
     });
+    // the published page only: the editor keeps the whole text
+    if (!document.querySelector('[data-aue-resource]')) {
+      clipText(heading, LIMITS.title);
+      clipText([...textCell.querySelectorAll('.text')], LIMITS.text);
+    }
     content.append(textCell);
   }
   slide.append(media, content);

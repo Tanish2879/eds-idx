@@ -25,6 +25,7 @@
           "valueType": "string",
           "name": "heading",
           "label": "Heading",
+          "description": "On the Community page: up to 60 characters.",
           "value": "More Articles"
         },
         {
@@ -69,7 +70,7 @@
           "valueType": "string",
           "name": "viewAllLabel",
           "label": "View All Label (Optional)",
-          "description": "Text of the View all button, e.g. View all news. No button when empty."
+          "description": "Text of the View all button, e.g. View all news. No button when empty. Community page: up to 24 characters."
         },
         {
           "component": "select",

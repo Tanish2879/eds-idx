@@ -3,8 +3,15 @@ import { queryArticles, DEFAULT_INDEX, contentTypeOf } from '../../scripts/artic
 import { buildArticleCard } from '../../scripts/article-card.js';
 import { cellVal, onAuthor } from '../../scripts/utils/common.js';
 import snapRow from '../../scripts/utils/snap-row.js';
+import clipText, { clipString } from '../../scripts/utils/clip-text.js';
 
 const LIMIT = 3;
+// the Community page's character limits (its benefits row): the heading, the button label and
+// each card's title and description, from the block or its feed (community-benefits.json)
+const COMMUNITY_LIMITS = {
+  heading: 60, viewAllLabel: 24, title: 30, description: 150,
+};
+const onCommunityPage = () => /\/jsw\/community\/?$/.test(window.location.pathname.replace(/\.html$/, ''));
 
 /**
  * Left style: folds each card's category and date into one grey line at the
@@ -93,12 +100,16 @@ function placeViewAll(block, list) {
  */
 export default async function decorate(block) {
   const [headingRow, rootRow, indexRow, showRow, viewAllRow, viewAllLabelRow] = [...block.children];
-  const headingText = cellVal(headingRow) || 'More Articles';
+  const editing = onAuthor();
+  // on the Community page's published view only: the editor keeps the whole text
+  const limits = !editing && onCommunityPage() ? COMMUNITY_LIMITS : null;
+  const clip = (text, key) => (limits && text ? clipString(text, limits[key]) : text);
+  const headingText = clip(cellVal(headingRow), 'heading') || 'More Articles';
   const root = cellVal(rootRow) || '';
   const indexPath = cellVal(indexRow) || DEFAULT_INDEX;
   const latest = cellVal(showRow) === 'latest';
   const viewAll = cellVal(viewAllRow);
-  const viewAllLabel = cellVal(viewAllLabelRow);
+  const viewAllLabel = clip(cellVal(viewAllLabelRow), 'viewAllLabel');
 
   const left = block.classList.contains('left');
   if (left) {
@@ -107,7 +118,6 @@ export default async function decorate(block) {
 
   const tags = getMetadata('cq-tags');
   const current = window.location.pathname.replace(/\.html$/, '');
-  const editing = onAuthor();
 
   /**
    * The heading, plus the View all button on its right when a link and a label are authored.
@@ -226,6 +236,10 @@ export default async function decorate(block) {
     contentType,
     position: i + 1,
   })));
+  if (limits) {
+    list.querySelectorAll('.related-blogs-card-title').forEach((el) => clipText(el, limits.title));
+    list.querySelectorAll('.related-blogs-card-desc').forEach((el) => clipText(el, limits.description));
+  }
   if (left) foldNewsMeta(list);
   block.append(list);
   snapRow(list);
