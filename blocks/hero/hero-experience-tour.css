@@ -1,0 +1,282 @@
+/* Hero "Experience Center Tour" style, loaded by hero.js only when the style is used
+   (hero-experience-tour.js): photos crossfading in one screen, a caption at the foot (heading, a
+   full-width rule, two paragraphs). Desktop after the 1280 × 720 design. */
+
+main > .section:has(> .hero-wrapper > .block.experience-tour) {
+  background-color: var(--color-black);
+}
+
+/* full-bleed: the section's wrapper drops its page width and gutters */
+main > .section > .hero-wrapper:has(> .block.experience-tour) {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+
+main > .section > .hero-wrapper > .block.experience-tour {
+  --et-ease: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+  --et-fade: 1.1s var(--et-ease);
+
+  /* how far the camera moves in on the close-up photos, towards the car's wheels */
+  --et-zoom: 1.18;
+
+  /* the base hero (hero.css) is a padded flex box a screen tall: this lays out itself */
+  position: relative;
+  display: block;
+  align-items: normal;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-family: var(--font-family-base);
+  text-align: left;
+
+  &::after {
+    content: none;
+  }
+
+  /* the editor and reduced motion: the slides one under the other, a screen each */
+  .slide {
+    position: relative;
+    height: 100svh;
+    min-height: 30rem;
+    overflow: hidden;
+  }
+
+  /* on a phone the photo fills the top (low enough for a side-on car to fit its width), fading to
+     black under the caption */
+  .shot {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 54%;
+    transform-origin: 50% 75%;
+
+    picture {
+      display: block;
+      height: 100%;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, var(--color-black), rgb(0 0 0 / 0%) 35%);
+    }
+  }
+
+  .photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .shade {
+    display: none;
+  }
+
+  .copy {
+    position: absolute;
+    z-index: 4;
+    right: 1.25rem;
+    bottom: 2.5rem;
+    left: 1.25rem;
+    display: grid;
+    row-gap: 1rem;
+  }
+
+  /* the rule under the heading runs the caption's full width */
+  .title {
+    position: relative;
+    margin: 0;
+    padding-bottom: 1.25rem;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.5rem;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+
+    &::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 1px;
+      background: rgb(255 255 255 / 30%);
+      transform-origin: left;
+    }
+  }
+
+  .text {
+    max-width: 24rem;
+    margin: 0;
+    color: rgb(255 255 255 / 80%);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  /* each heading word rises from below its own baseline, clipped by its mask */
+  .mask {
+    display: inline-block;
+    overflow: clip;
+    vertical-align: top;
+  }
+
+  .word {
+    display: inline-block;
+  }
+
+  &[data-aue-resource] .slide {
+    height: 56.25rem;
+    min-height: 0;
+  }
+
+  /* Paged (hero-experience-tour.js): the slides stacked in one screen. The photo coming in fades
+     in over the one leaving; the close-up ones are moved in. The captions sit above every photo */
+  &.is-paged {
+    height: 100%;
+    overflow: hidden;
+
+    .slides {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      height: auto;
+      min-height: 0;
+      overflow: visible;
+    }
+
+    .shot {
+      opacity: 0;
+      transition: opacity var(--et-fade), transform 1.6s var(--et-ease);
+    }
+
+    .shot.is-near {
+      will-change: opacity, transform;
+    }
+
+    .shot:not(.is-near) {
+      visibility: hidden;
+      transition: opacity var(--et-fade), transform 1.6s var(--et-ease), visibility 0s linear 1.1s;
+    }
+
+    .shot.is-leaving {
+      z-index: 1;
+      opacity: 1;
+    }
+
+    .shot.is-active {
+      z-index: 2;
+      opacity: 1;
+    }
+
+    .shot.is-close {
+      transform: scale(var(--et-zoom));
+    }
+
+    .shade {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      display: block;
+      background: linear-gradient(0deg, rgb(0 0 0 / 70%), rgb(0 0 0 / 0%) 45%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--et-fade);
+    }
+
+    &.is-captioned .shade {
+      opacity: 1;
+    }
+
+    /* a caption leaving drops its words and fades; the next one's words rise, the rule draws
+       from the left, then the paragraphs come up */
+    .copy {
+      visibility: hidden;
+      transition: visibility 0s linear 0.5s;
+
+      .word {
+        transform: translateY(105%);
+        transition: transform 0.45s var(--et-ease);
+      }
+
+      .title::after {
+        transform: scaleX(0);
+        transition: transform 0.45s var(--et-ease);
+      }
+
+      .text {
+        opacity: 0;
+        transform: translateY(0.75rem);
+        transition: opacity 0.4s var(--et-ease), transform 0.4s var(--et-ease);
+      }
+    }
+
+    .copy.is-active {
+      visibility: visible;
+      transition: none;
+
+      .word {
+        transform: none;
+        transition: transform 0.7s var(--et-ease) calc(0.35s + var(--w) * 0.05s);
+      }
+
+      .title::after {
+        transform: none;
+        transition: transform 0.9s var(--et-ease) 0.45s;
+      }
+
+      .text {
+        opacity: 1;
+        transform: none;
+        transition: opacity 0.6s var(--et-ease) 0.6s, transform 0.6s var(--et-ease) 0.6s;
+      }
+
+      .text + .text {
+        transition-delay: 0.7s;
+      }
+    }
+  }
+
+  @media (width >= 900px) {
+    .shot {
+      inset: 0;
+      height: auto;
+
+      &::after {
+        content: none;
+      }
+    }
+
+    .copy {
+      right: 4rem;
+      bottom: 3rem;
+      left: 4rem;
+      grid-template-columns: minmax(0, 24rem) minmax(0, 24rem) 1fr;
+      gap: 1.5rem 2rem;
+    }
+
+    .title {
+      grid-column: 1 / -1;
+      padding-bottom: 1rem;
+      font-size: 1.875rem;
+    }
+
+    /* 23rem: the lines break as the design's */
+    .text {
+      max-width: 23rem;
+      line-height: 1.55;
+      letter-spacing: 0.01em;
+    }
+  }
+}
