@@ -1499,6 +1499,23 @@ export default async function decorate(block) {
     block.classList.add('experience-tour');
   }
 
+  // and "experience-simulations", pushed as "experience simulations"
+  if (block.classList.contains('experience') && block.classList.contains('simulations')) {
+    block.classList.remove('experience', 'simulations');
+    block.classList.add('experience-simulations');
+  }
+
+  // Experience Center Simulations: a picker of Hero Slides, each opening full screen
+  // (hero-experience-simulations.js)
+  if (block.classList.contains('experience-simulations')) {
+    const [, { default: decorateSimulations }] = await Promise.all([
+      loadCSS(`${window.hlx.codeBasePath}/blocks/hero/hero-experience-simulations.css`),
+      import('./hero-experience-simulations.js'),
+    ]);
+    await decorateSimulations(block);
+    return;
+  }
+
   // Experience Center Tour: Hero Slides crossfading in one screen (hero-experience-tour.js)
   if (block.classList.contains('experience-tour')) {
     const [, { default: decorateExperienceTour }] = await Promise.all([
