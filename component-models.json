@@ -1259,6 +1259,14 @@
                 },
                 "experience-tour"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
+              ]
             }
           ]
         },
@@ -1319,6 +1327,14 @@
                 },
                 "experience-tour"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
+              ]
             }
           ]
         },
@@ -1377,6 +1393,14 @@
                   "var": "classes"
                 },
                 "experience-tour"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
               ]
             }
           ]
@@ -1454,6 +1478,14 @@
                 },
                 "experience-tour"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
+              ]
             }
           ]
         },
@@ -1530,6 +1562,14 @@
                 },
                 "experience-tour"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
+              ]
             }
           ]
         },
@@ -1540,7 +1580,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1. Experience Center: a short line, Heading 1, a paragraph, 2 links.",
+        "description": "Heading, text and buttons. Tech Slides: label/value pairs as stats. Product, Dealer: Heading 1, then card, price, buttons. Community: a short line, Heading 1. Experience Center: a short line, Heading 1, a paragraph, 2 links. Simulations: the heading.",
         "value": ""
       },
       {
@@ -1693,6 +1733,14 @@
                 },
                 "experience-tour"
               ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
+              ]
             }
           ]
         }
@@ -1701,7 +1749,7 @@
         "component": "select",
         "name": "classes",
         "label": "Style",
-        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card. Experience Center Slides: up to 3 slides, then the Manifesto. Experience Center Tour: up to 5 photos crossfading in one screen.",
+        "description": "Carousel, Tech Slides, Community Slides: up to 3 slides (Community Slides: one per scroll, each a full-screen photo). Product: launch hero; the Background Image is the full scene. Dealer: storefront hero with a product card. Experience Center: full-screen photo, optional event card. Experience Center Slides: up to 3 slides, then the Manifesto. Experience Center Tour: up to 5 photos crossfading in one screen. Experience Center Simulations: up to 6 simulations to pick, each opening full screen.",
         "value": "",
         "options": [
           {
@@ -1763,6 +1811,10 @@
           {
             "name": "Experience Center Tour",
             "value": "experience-tour"
+          },
+          {
+            "name": "Experience Center Simulations",
+            "value": "experience-simulations"
           }
         ]
       },
@@ -1856,6 +1908,14 @@
                   "var": "classes"
                 },
                 "experience-tour"
+              ]
+            },
+            {
+              "!==": [
+                {
+                  "var": "classes"
+                },
+                "experience-simulations"
               ]
             }
           ]
@@ -2141,7 +2201,7 @@
         "valueType": "string",
         "name": "text",
         "label": "Text",
-        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides, Experience Center Slides: heading, then one paragraph. Experience Center Tour: heading, 2 paragraphs; empty keeps the one before.",
+        "description": "Optional. This slide's heading, text and buttons; uses the Hero's Text when empty. Tech Slides: label, heading, description, stats, button. Community Slides, Experience Center Slides: heading, then one paragraph. Experience Center Tour: heading, 2 paragraphs; empty keeps the one before. Simulations: name (heading), one line.",
         "value": ""
       },
       {
