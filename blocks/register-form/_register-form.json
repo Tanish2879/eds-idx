@@ -75,8 +75,8 @@
           "valueType": "string",
           "name": "requestSent",
           "label": "Request Sent Pop-up",
-          "description": "Booking only, when no Thank-you link. Heading = title; bold-label paragraphs = rows; plain paragraph = status; link = outlined button.",
-          "condition": { "===": [{ "var": "classes" }, "booking"] }
+          "description": "Booking only, when no Thank-you link. Heading = title; bold-label paragraphs = rows; plain paragraph = status; link = outlined button. Experience Center: the heading only.",
+          "condition": { "or": [{ "===": [{ "var": "classes" }, "booking"] }, { "===": [{ "var": "classes" }, "experience-center"] }] }
         },
         {
           "component": "text",
@@ -135,15 +135,32 @@
           "condition": { "===": [{ "var": "classes" }, "booking"] }
         },
         {
+          "component": "richtext",
+          "valueType": "string",
+          "name": "centres",
+          "label": "Centres",
+          "description": "Experience Center only. A paragraph per centre: its name in bold, then address and hours; after a line break, the full address for the map.",
+          "condition": { "===": [{ "var": "classes" }, "experience-center"] }
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "slots",
+          "label": "Time Slots",
+          "description": "Experience Center only. The times to pick from, comma-separated, e.g. 10:00 AM, 10:30 AM.",
+          "condition": { "===": [{ "var": "classes" }, "experience-center"] }
+        },
+        {
           "component": "select",
           "name": "classes",
           "label": "Style",
-          "description": "Default: registration form. Booking: dealer quote request (email optional) with OTP and Request Sent pop-ups; the Decorative Image is the map. Community: the form in a white card over the Decorative Image, beside the section's own text.",
+          "description": "Default: registration form. Booking: dealer quote request (email optional) with OTP and Request Sent pop-ups; the Decorative Image is the map. Community: the form in a white card over the Decorative Image, beside the section's own text. Experience Center: a visit booking in 4 steps; the Decorative Image shows on the first.",
           "value": "",
           "options": [
             { "name": "Default", "value": "" },
             { "name": "Booking", "value": "booking" },
-            { "name": "Community", "value": "community" }
+            { "name": "Community", "value": "community" },
+            { "name": "Experience Center", "value": "experience-center" }
           ]
         }
       ]

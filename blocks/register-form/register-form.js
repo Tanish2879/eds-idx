@@ -168,15 +168,22 @@ const capTld = (value) => {
  * @param {Element} block
  */
 export default async function decorate(block) {
+  // a content push writes the Style "experience-center" as two words: read back as the one style
+  if (block.classList.contains('experience') && block.classList.contains('center')) {
+    block.classList.remove('experience', 'center');
+    block.classList.add('experience-center');
+  }
   // Booking style: its steps load alongside the placeholders (register-form-booking.js)
   const booking = block.classList.contains('booking');
+  // Experience Center style: a slot booking in four steps (register-form-experience-center.js)
+  const experience = block.classList.contains('experience-center');
   // dealer form on phones: it grows with its content and scrolls with the page, not inside
   // itself, so its section leaves the snap (set before section snap starts; register-form.css),
   // and a swipe rests on its edges before moving on, so it's seen in full (data-snap-rest)
   const section = block.closest('.section');
   // Community style: the card over its section's photo; on phones it is taller than a screen too
   const community = block.classList.contains('community');
-  if ((booking || community) && section && window.matchMedia('(width < 900px)').matches
+  if ((booking || community || experience) && section && window.matchMedia('(width < 900px)').matches
     && !document.querySelector('[data-aue-resource]')) {
     section.classList.add('no-snap');
     section.dataset.snapRest = '';
@@ -184,6 +191,10 @@ export default async function decorate(block) {
   const bookingModule = booking ? Promise.all([
     loadCSS(`${window.hlx.codeBasePath}/blocks/register-form/register-form-booking.css`),
     import('./register-form-booking.js'),
+  ]).then(([, mod]) => mod.default) : null;
+  const experienceModule = experience ? Promise.all([
+    loadCSS(`${window.hlx.codeBasePath}/blocks/register-form/register-form-experience-center.css`),
+    import('./register-form-experience-center.js'),
   ]).then(([, mod]) => mod.default) : null;
   const communityModule = community ? Promise.all([
     loadCSS(`${window.hlx.codeBasePath}/blocks/register-form/register-form-community.css`),
@@ -207,10 +218,11 @@ export default async function decorate(block) {
 
   // Booking: its own fields come after the Thank-you Page Link (6th row on): the Request Sent
   // pop-up's text, the map's pop-up name and address; they are not fields of the form, so they
-  // are set aside for the style
-  const bookingRows = booking ? [...block.children].slice(5) : [];
+  // are set aside for the style (Experience Center: the pop-up, then its Centres and Time Slots)
+  const bookingRows = booking || experience ? [...block.children].slice(5) : [];
   bookingRows.forEach((row) => row.remove());
   const [requestSentRow, mapNameRow, mapAddressRow, mapCoordsRow, ...wayfindRows] = bookingRows;
+  const [centresRow, slotsRow] = wayfindRows.slice(4);
   const rowText = (row) => row?.textContent.trim() || '';
 
   let picture = null;
@@ -271,8 +283,9 @@ export default async function decorate(block) {
   const lastNameTooShort = ph('registerFormLastNameTooShort', 'Last name must be at least 1 character');
   const lastNamePlaceholder = starred('registerFormLastName', 'Last Name', isLastNameRequired);
 
-  // Booking: email is optional; the pincode is as in the default form
-  const isEmailRequired = !booking && isRequired(placeholders.registerFormRequireEmail);
+  // Booking, Experience Center: email is optional; the pincode is as in the default form
+  const isEmailRequired = !booking && !experience
+    && isRequired(placeholders.registerFormRequireEmail);
   const emailRequired = ph('registerFormEmailRequired', 'Email address required');
   const emailInvalid = ph('registerFormEmailInvalid', 'Enter a valid email address');
   const emailPlaceholder = starred('registerFormEmail', 'Email Address', isEmailRequired);
@@ -1103,8 +1116,8 @@ export default async function decorate(block) {
     requestCode(true);
   });
 
-  // CAPTCHA script loads on first mobile focus
-  if (captchaRequired()) {
+  // CAPTCHA script loads on first mobile focus (Experience Center: nothing is sent, so none)
+  if (captchaRequired() && !experience) {
     fields.mobile.addEventListener('focus', () => { captcha.load().catch(() => {}); }, { once: true });
   }
 
@@ -1135,6 +1148,18 @@ export default async function decorate(block) {
     });
   } else {
     setScreen('fields');
+  }
+  if (experienceModule) {
+    (await experienceModule)(block, {
+      form,
+      fields,
+      ph,
+      createEl,
+      requestSent: requestSentRow?.querySelector(':scope > div') || requestSentRow,
+      centres: centresRow?.querySelector(':scope > div') || centresRow,
+      slots: rowText(slotsRow),
+      setAfterFieldsValid: (fn) => { afterFieldsValid = fn; },
+    });
   }
   if (communityModule) (await communityModule)(block);
 

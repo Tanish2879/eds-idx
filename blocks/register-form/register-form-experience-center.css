@@ -1,0 +1,647 @@
+/* Register Form "Experience Center" style, loaded by register-form.js only when the style is
+   used (register-form-experience-center.js): a visit booking in four steps on the left, the
+   centre's photo (step 1) or its map (steps 2 to 4) on the right, the confirmation in a pop-up.
+   Desktop after the 1280 × 720 design; phones stack the steps over the photo or map. */
+
+main > .section.register-form-container:has(.block.experience-center),
+main > .section > .register-form-wrapper:has(> .block.experience-center) {
+  background-color: var(--color-white);
+}
+
+main > .section > .register-form-wrapper > .block.experience-center {
+  --xc-ink: var(--color-black);
+  --xc-field: #f4f4f4;
+  --xc-muted: var(--color-gray-60);
+  --xc-line: #e6e6e6;
+  --xc-ease: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+
+  /* the base form's dark-theme colours, on light */
+  --rf-field-bg: var(--xc-field);
+  --rf-muted: var(--xc-muted);
+  --rf-placeholder: var(--xc-muted);
+  --rf-notice: var(--xc-muted);
+  --rf-notice-mobile: var(--xc-muted);
+  --rf-consent-text: var(--xc-muted);
+  --rf-error: #d92626;
+  --rf-error-bg: var(--xc-field);
+  --rf-error-border: #d92626;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100svh;
+  padding: 6.5rem 1.25rem 2rem;
+  color: var(--xc-ink);
+  background-color: var(--color-white);
+
+  &[data-aue-resource] {
+    height: auto;
+    min-height: 56.25rem;
+  }
+
+  /* --- the left column: the heading, then the step showing --- */
+
+  /* phones: the steps first, the photo or map under them */
+  .content {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    order: -1;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  /* the base form's own Back (for its OTP screen) isn't used: each step has its own */
+  .content > .back,
+  .status:empty {
+    display: none;
+  }
+
+  /* (width: the base form's centred column of fixed width; here the column is the steps') */
+  .heading,
+  .intro {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    color: inherit;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.5rem;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .intro {
+    color: #8c8c8c;
+  }
+
+  /* every step in the same place: the one showing slides in, the others wait either side
+     (before it to the left, after it to the right), so moving on or back never shifts the page */
+  .steps {
+    display: grid;
+    flex: 1 1 auto;
+    margin-top: 2rem;
+  }
+
+  .step {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(1.5rem);
+    transition:
+      opacity 0.45s var(--xc-ease),
+      transform 0.45s var(--xc-ease),
+      visibility 0s linear 0.45s;
+  }
+
+  .step.is-before {
+    transform: translateX(-1.5rem);
+  }
+
+  .step.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.45s var(--xc-ease) 0.1s,
+      transform 0.45s var(--xc-ease) 0.1s;
+  }
+
+  .fields[data-screen='fields'] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .step-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .step-title {
+    margin: 0;
+    font-family: var(--font-family-base);
+    font-weight: var(--font-weight-medium);
+    font-size: 1.125rem;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .step-count {
+    margin: 0;
+    color: var(--xc-muted);
+    font-size: 0.75rem;
+
+    b {
+      color: var(--xc-ink);
+      font-weight: var(--font-weight-medium);
+    }
+  }
+
+  .label {
+    display: block;
+    margin: 0 0 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+
+  .date-field {
+    margin-bottom: 1.25rem;
+  }
+
+  .error {
+    font-size: 0.75rem;
+  }
+
+  /* --- the choices: the centres as cards, the times as a grid of buttons --- */
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .option {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 1rem;
+    align-items: center;
+    padding: 0.875rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    background: var(--xc-field);
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  /* the radio itself stays for keyboards and screen readers; the card shows its state */
+  .option-input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .option-name {
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.3;
+  }
+
+  .option-line {
+    grid-row: 2;
+    margin-top: 0.25rem;
+    color: var(--xc-muted);
+    font-size: 0.6875rem;
+    line-height: 1.35;
+  }
+
+  .option-mark {
+    grid-area: 1 / 2 / 3;
+    box-sizing: border-box;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid #9a9a9a;
+    border-radius: 50%;
+    background: var(--color-white);
+  }
+
+  .option:has(.option-input:checked) {
+    border-color: var(--xc-line);
+    background: var(--color-white);
+
+    .option-mark {
+      border: 0.25rem solid var(--xc-ink);
+    }
+  }
+
+  .option:has(.option-input:focus-visible) {
+    outline: 2px solid var(--xc-ink);
+    outline-offset: 2px;
+  }
+
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+
+    .error {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .slot-option {
+    display: block;
+    padding: 0.75rem 0.25rem;
+    text-align: center;
+
+    .option-name {
+      font-size: 0.75rem;
+      font-weight: var(--font-weight-regular);
+    }
+  }
+
+  .slot-option:has(.option-input:checked) {
+    border-color: var(--xc-ink);
+    background: var(--xc-ink);
+    color: var(--color-white);
+  }
+
+  .slot-option:has(.option-input:disabled) {
+    color: #b3b3b3;
+    cursor: not-allowed;
+  }
+
+  /* --- the details: the form's own fields, on light --- */
+  .row {
+    gap: 0.5rem;
+  }
+
+  .field {
+    gap: 0.375rem;
+  }
+
+  .input {
+    height: 3rem;
+    padding: 0 1rem;
+    border-radius: 0.375rem;
+    color: var(--xc-ink);
+    font-size: 0.875rem;
+
+    &:focus {
+      border-color: var(--xc-ink);
+    }
+
+    &:autofill {
+      -webkit-text-fill-color: var(--xc-ink);
+      caret-color: var(--xc-ink);
+      box-shadow: inset 0 0 0 1000px var(--xc-field);
+    }
+  }
+
+  .input.date {
+    font-family: var(--font-family-base);
+  }
+
+  .input.code {
+    display: flex;
+    flex: 0 0 3.25rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--xc-muted);
+  }
+
+  .float {
+    left: 1rem;
+    font-size: 0.625rem;
+  }
+
+  .field.is-filled,
+  .field:focus-within {
+    .float {
+      top: 0.875rem;
+    }
+
+    .input:not(.code, .date) {
+      padding-top: 1rem;
+    }
+  }
+
+  .field:has(.consent) {
+    margin-top: 0.5rem;
+  }
+
+  .consent {
+    gap: 0.625rem;
+    color: var(--xc-muted);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
+
+  .consent-check {
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.0625rem;
+    border: 1px solid #9a9a9a;
+    border-radius: 0.25rem;
+
+    &:checked {
+      border-color: var(--xc-ink);
+      background: var(--xc-ink);
+    }
+
+    &:checked::after {
+      width: 0.25rem;
+      height: 0.5rem;
+      margin-top: 0.0625rem;
+      border-color: var(--color-white);
+      border-width: 0 0.125rem 0.125rem 0;
+    }
+
+    &:focus-visible {
+      outline-color: var(--xc-ink);
+    }
+  }
+
+  .consent-text a,
+  .notice a {
+    color: inherit;
+  }
+
+  .notice {
+    width: auto;
+    max-width: none;
+    margin: auto 0 0;
+    padding-top: 1rem;
+    color: var(--xc-muted);
+    font-size: 0.625rem;
+    line-height: 1.45;
+  }
+
+  /* --- the review, and the pop-up's rows --- */
+  .summary {
+    margin: 0;
+
+    dt {
+      padding-top: 0.75rem;
+      color: var(--xc-muted);
+      font-size: 0.6875rem;
+    }
+
+    dd {
+      margin: 0.25rem 0 0;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--xc-line);
+      font-size: 0.875rem;
+      line-height: 1.35;
+    }
+  }
+
+  /* --- the buttons: Back outlined, the next step filled, side by side at the step's foot --- */
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 1.5rem;
+  }
+
+  .notice + .actions {
+    margin-top: 0;
+    padding-top: 1rem;
+  }
+
+  .submit,
+  .back-step {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 2.875rem;
+    margin: 0;
+    padding: 0 1rem;
+    border: 1px solid var(--xc-ink);
+    border-radius: 0.375rem;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .submit {
+    background: var(--xc-ink);
+    color: var(--color-white);
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .back-step {
+    background: var(--color-white);
+    color: var(--xc-ink);
+  }
+
+  .step[data-step='1'] .submit {
+    flex: 0 1 15rem;
+  }
+
+  /* --- the right: the photo, then the chosen centre's map over it --- */
+  .media {
+    position: relative;
+    flex: none;
+    height: 20rem;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    background: var(--xc-field);
+
+    picture,
+    img {
+      transition: opacity 0.5s var(--xc-ease);
+    }
+  }
+
+  .map {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s var(--xc-ease), visibility 0s linear 0.5s;
+  }
+
+  &.is-map .map {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.5s var(--xc-ease);
+  }
+
+  &.is-map .media picture {
+    opacity: 0;
+  }
+
+  .map-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    filter: grayscale(1) contrast(1.05);
+  }
+
+  /* the centre's card over the map, above its pin (both in the middle, as the map is) */
+  .map-card {
+    position: absolute;
+    z-index: 1;
+    bottom: calc(50% + 2rem);
+    left: 50%;
+    max-width: calc(100% - 2rem);
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    background: var(--color-white);
+    box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 10%);
+    transform: translateX(-50%);
+    pointer-events: none;
+
+    p {
+      margin: 0;
+      white-space: nowrap;
+    }
+  }
+
+  .map-name {
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  .map-address {
+    margin-top: 0.125rem;
+    color: var(--xc-muted);
+    font-size: 0.5625rem;
+  }
+
+  .map-pin {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 50%;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 18%) radial-gradient(circle, var(--xc-ink) 0 0.3125rem, transparent 0.375rem);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* --- the confirmation pop-up --- */
+  .modal {
+    box-sizing: border-box;
+    width: min(32.5rem, calc(100vw - 2rem));
+    max-height: calc(100svh - 2rem);
+    padding: 2rem;
+    border: 0;
+    border-radius: 1rem;
+    background: var(--color-white);
+    color: var(--xc-ink);
+
+    &::backdrop {
+      background: rgb(0 0 0 / 45%);
+    }
+
+    &[open] {
+      animation: xc-modal-in 0.35s var(--xc-ease);
+    }
+
+    .actions {
+      padding-top: 1.75rem;
+
+      /* phones: one button over the other, each label on one line */
+      @media (width < 600px) {
+        flex-direction: column-reverse;
+      }
+    }
+  }
+
+  .modal-title {
+    margin: 0 0 0.75rem;
+    font-family: var(--font-family-display);
+    font-weight: var(--font-weight-regular);
+    font-size: 1.5rem;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .modal-sub {
+    margin: 0;
+    color: var(--xc-muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .modal-sub + .summary {
+    margin-top: 0.75rem;
+  }
+
+  @media (width >= 600px) {
+    .slots {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* desktop: the steps on the left, the photo or map on the right, one screen */
+  @media (width >= 900px) {
+    display: grid;
+    grid-template-columns: minmax(0, 30.75rem) minmax(0, 1fr);
+    gap: 4.5rem;
+    height: 100svh;
+    min-height: 40rem;
+    padding: 6.25rem 3.75rem 3.5rem 3.625rem;
+
+    .heading,
+    .intro {
+      font-size: 2rem;
+    }
+
+    .steps {
+      margin-top: 3rem;
+    }
+
+    .media {
+      grid-column: 2;
+      grid-row: 1;
+      height: auto;
+    }
+
+    .content {
+      grid-column: 1;
+      grid-row: 1;
+      order: 0;
+      min-height: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step,
+    .step.is-active,
+    .map,
+    .media picture,
+    .media img {
+      transition: none;
+    }
+
+    .modal[open] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes xc-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.98);
+  }
+}
