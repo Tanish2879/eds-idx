@@ -208,24 +208,11 @@
           ]
         },
         {
-          "component": "select",
-          "name": "classes_event",
-          "label": "Upcoming Event",
-          "description": "Experience Center only. The card on the right: none, one event, or a list of events.",
-          "condition": { "===": [{ "var": "classes" }, "experience-center"] },
-          "value": "",
-          "options": [
-            { "name": "No event card", "value": "" },
-            { "name": "Single upcoming event", "value": "upcoming" },
-            { "name": "Upcoming events list", "value": "agenda" }
-          ]
-        },
-        {
           "component": "text",
           "valueType": "string",
           "name": "eventLabel",
           "label": "Event Label",
-          "description": "Community, Experience Center. The card's label beside the accent dot.",
+          "description": "Community, Experience Center. The card's label beside the accent dot. No card when empty.",
           "condition": { "or": [{ "===": [{ "var": "classes" }, "community"] }, { "===": [{ "var": "classes" }, "experience-center"] }] }
         },
         {
@@ -262,7 +249,7 @@
           "valueType": "string",
           "name": "eventLink",
           "label": "Event Link",
-          "description": "Community, Experience Center (single event). Optional. Makes the card a link.",
+          "description": "Optional. Community: makes the card a link. Experience Center: links the next event's heading.",
           "condition": { "or": [{ "===": [{ "var": "classes" }, "community"] }, { "===": [{ "var": "classes" }, "experience-center"] }] }
         },
         {
@@ -270,7 +257,7 @@
           "valueType": "string",
           "name": "eventCopy",
           "label": "Event Card Text",
-          "description": "Experience Center. One event: date, heading, place. List: a date and heading per event (or bullets), then a link.",
+          "description": "Experience Center. The next event (date, heading, place), then a bulleted list (title, line break, date) and a See all link.",
           "condition": { "===": [{ "var": "classes" }, "experience-center"] }
         }
       ]

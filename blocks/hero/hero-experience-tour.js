@@ -6,7 +6,7 @@
 
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
-import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+import { attachToSnap, createGestureStepper, onLeftUpward } from '../../scripts/utils/gesture-stepper.js';
 
 const MAX_SLIDES = 5;
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
@@ -137,8 +137,12 @@ function stepTour(block, built, close) {
     play: (to) => { busyUntil = performance.now() + show(to); },
     busy: () => performance.now() < busyUntil,
   });
+  // the steps play forward only: scrolling up moves the page straight to the section above, and
+  // the tour starts over once it has gone
+  const controller = { ...stepper, canScrollUp: () => false };
+  onLeftUpward(section, () => show(0));
   block.classList.add('is-paged');
-  attachToSnap(section, stepper, () => {
+  attachToSnap(section, controller, () => {
     // no snap engine after all: the slides one under the other, scrolling natively
     block.classList.remove('is-paged', 'is-captioned');
     block.classList.add('is-static');

@@ -1,7 +1,7 @@
 // Hero "Experience Center" style, loaded by hero.js only when the style is used: a full-screen
-// photo with the copy and two buttons at its foot, an optional event card (Upcoming Event: one
-// event or a list), then (one scroll each) the Scroll Manifesto popping up on white and lighting
-// up, as the Community hero's statement.
+// photo with the copy and two buttons at its foot and an event card, coming in from either side
+// on load; then (one scroll each) the card opening from the next event into the list, and the
+// Scroll Manifesto popping up on white and lighting up, as the Community hero's statement.
 
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
@@ -19,6 +19,11 @@ const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
 const STEP_MS = 650;
 const LINE_STAGGER_MS = 100;
 const CHAR_MS = 10;
+// the event card opening (--ec-open there), and the entrance; the entrance never waits longer
+// than ENTER_WAIT for the photo
+const OPEN_MS = 1100;
+const ENTER_MS = 1400;
+const ENTER_WAIT = 2500;
 
 // a cell's image, authored as an <img> or as the plain link AEM delivers for an asset it can't
 // resolve; a placeholder under a /drafts/ folder then comes from this repository
@@ -78,47 +83,16 @@ function buildCopy(cell) {
   return copy;
 }
 
-// The list's events: a bulleted list (each item's first line its title, the rest its date), else
-// a heading per event, dated by the paragraph just above it (as one event is written) or below it
-function listEvents(cell) {
-  if (!cell) return [];
-  const lis = [...cell.querySelectorAll('li')];
-  if (lis.length) {
-    return lis.map((li) => {
-      const [title = '', ...rest] = li.innerHTML.split(/<br\s*\/?>/i);
-      return { title, when: rest.join(' ') };
-    });
-  }
-  const events = [];
-  let before = null;
-  let open = null;
-  [...cell.children].forEach((el) => {
-    if (/^H[1-6]$/.test(el.tagName)) {
-      open = { title: el.innerHTML, when: before?.innerHTML || '' };
-      events.push(open);
-      before = null;
-      if (open.when) open = null;
-    } else if (el.tagName === 'P' && el.textContent.trim() && !el.querySelector('a')) {
-      if (open) {
-        open.when = el.innerHTML;
-        open = null;
-      } else {
-        before = el;
-      }
-    }
-  });
-  return events;
-}
-
-// The event card. One event: the date (above the heading), the heading, the place. A list: each
-// item's first line is its title, the rest its date; a link after the list is See all events.
-function buildEvent(block, {
+// The event card: its label over its photo, then the next event (the Event Card Text before its
+// list: the date above the heading, the heading, the place) and, once the card opens, the list
+// (each item's first line its title, the rest its date) with the See all link after it
+function buildEvent({
   label, image, link, cell,
 }) {
-  const list = block.classList.contains('agenda');
-  const card = document.createElement(link && !list ? 'a' : 'div');
+  const card = document.createElement('div');
   card.className = 'event';
-  if (link && !list) card.href = link;
+  // absolute and clipped, so section snap would take it for a floating overlay and ignore a swipe
+  card.dataset.snapPassthrough = '';
   const media = document.createElement('div');
   media.className = 'event-media';
   if (image) {
@@ -126,54 +100,65 @@ function buildEvent(block, {
     moveInstrumentation(image.node, pic.querySelector('img'));
     media.append(pic);
   }
+  card.append(media);
+  // beside the photo, not in it: the photo's frame is scaled as the card opens
   if (label) {
     const tag = document.createElement('p');
     tag.className = 'event-label';
     tag.textContent = label;
-    media.append(tag);
+    card.append(tag);
   }
-  card.append(media);
 
   const body = document.createElement('div');
   body.className = 'event-body';
   if (cell) moveInstrumentation(cell, body);
-  if (list) {
+  const next = document.createElement('div');
+  next.className = 'event-next';
+  const all = document.createElement('div');
+  all.className = 'event-all';
+  const source = cell?.querySelector('ul, ol');
+  const heading = cell?.querySelector('h1, h2, h3, h4, h5, h6');
+  let afterHeading = !heading;
+  // the list and anything after it belong to the open card
+  const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
+  // eslint-disable-next-line no-bitwise
+  const afterList = (el) => !!source && !!(source.compareDocumentPosition(el) & FOLLOWING);
+  [...(cell?.children || [])].forEach((el) => {
+    if (el === source || afterList(el) || !el.textContent.trim()) return;
+    if (el === heading) {
+      el.classList.add('event-title');
+      if (link) {
+        const a = document.createElement('a');
+        a.href = link;
+        a.append(...el.childNodes);
+        el.append(a);
+      }
+      afterHeading = true;
+    } else {
+      el.classList.add(afterHeading ? 'event-place' : 'event-when');
+    }
+    next.append(el);
+  });
+  if (source) {
     const items = document.createElement('ul');
     items.className = 'event-list';
-    listEvents(cell).forEach(({ title, when }) => {
+    [...source.querySelectorAll(':scope > li')].forEach((li) => {
+      const [title = '', ...rest] = li.innerHTML.split(/<br\s*\/?>/i);
       const item = document.createElement('li');
       item.innerHTML = '<p class="event-title"></p><p class="event-when"></p>';
       item.firstChild.innerHTML = title.trim();
-      item.lastChild.innerHTML = when.trim();
+      item.lastChild.innerHTML = rest.join(' ').trim();
       items.append(item);
     });
-    body.append(items);
-    // the editor only: say how to fill an empty list
-    if (!items.children.length && document.querySelector('[data-aue-resource]')) {
-      const note = document.createElement('p');
-      note.className = 'event-note';
-      note.textContent = 'Add the events in Event Card Text: a bulleted list (title, line break, date) or a heading with its date per event.';
-      body.append(note);
-    }
-    const more = [...(cell?.querySelectorAll('a[href]') || [])].find((a) => !a.closest('li'));
+    all.append(items);
+    const more = [...cell.querySelectorAll('a[href]')].find(afterList);
     if (more) {
       more.className = 'event-more';
-      body.append(more);
+      all.append(more);
     }
-  } else if (cell) {
-    const heading = cell.querySelector('h1, h2, h3, h4, h5, h6');
-    let afterHeading = !heading;
-    [...cell.children].forEach((el) => {
-      if (el === heading) {
-        el.classList.add('event-title');
-        afterHeading = true;
-        body.append(el);
-      } else if (el.textContent.trim()) {
-        el.classList.add(afterHeading ? 'event-place' : 'event-when');
-        body.append(el);
-      }
-    });
   }
+  body.append(next);
+  if (all.children.length) body.append(all);
   card.append(body);
   return card;
 }
@@ -280,38 +265,89 @@ function driveSteps(block, stepper) {
 }
 
 // One step per scroll gesture: the scene, the statement popping up on white (grey), then the
-// whole text lighting up line after line. Back from the lit text goes straight to the scene.
-function stepStatement(block, lines) {
+// whole text lighting up line after line; back from the lit text skips the grey statement. A
+// gesture over the event card (on the scene) opens it, its photo shrinking and the list coming up
+// in its place, or closes it again; anywhere else the scroll moves the section on as usual.
+function stepScene(block, lines, card) {
+  const names = ['scene', ...(lines ? ['statement', 'lit'] : [])];
+  if (names.length < 2 && !card) return;
   let step = 0;
+  let open = false;
   let busyUntil = 0;
   let resetTimer = 0;
-  const longest = Math.max(...lines.map((line) => line.textContent.length));
-  const lightMs = (lines.length - 1) * LINE_STAGGER_MS + longest * CHAR_MS + 200;
-  const setLit = (on) => lines.forEach((line) => line.classList.toggle('is-lit', on));
+  // where the gesture happens: the snap engine asks the stepper only once it has started
+  let onCard = false;
+  const where = ({ target }) => { onCard = !!card && card.contains(target); };
+  document.addEventListener('wheel', where, { capture: true, passive: true });
+  document.addEventListener('touchstart', where, { capture: true, passive: true });
+  document.addEventListener('keydown', () => { onCard = false; }, { capture: true });
+  // the card's own turn: opening it (down) or closing it (up), only on the scene
+  const cardTurn = (dir) => onCard && step === 0 && (dir > 0 ? !open : open);
+
+  const longest = lines ? Math.max(...lines.map((line) => line.textContent.length)) : 0;
+  const lightMs = lines ? (lines.length - 1) * LINE_STAGGER_MS + longest * CHAR_MS + 200 : 0;
+  const setLit = (on) => lines?.forEach((line) => line.classList.toggle('is-lit', on));
   const play = (to) => {
-    step = step === 2 && to === 1 ? 0 : to;
+    if (cardTurn(to > step ? 1 : -1)) {
+      open = !open;
+      block.classList.toggle('is-open', open);
+      busyUntil = performance.now() + OPEN_MS;
+      return;
+    }
+    step = names[step] === 'lit' && to === step - 1 ? to - 1 : to;
+    const name = names[step];
     clearTimeout(resetTimer);
-    block.classList.toggle('is-statement', step >= 1);
-    if (step === 0) resetTimer = setTimeout(() => setLit(false), STEP_MS);
-    else setLit(step === 2);
-    busyUntil = performance.now() + (step === 2 ? lightMs : STEP_MS);
+    block.classList.toggle('is-statement', name === 'statement' || name === 'lit');
+    // the text stays lit as the statement fades on the way back, and is reset once it's hidden
+    if (lines && step === 0) resetTimer = setTimeout(() => setLit(false), STEP_MS);
+    else setLit(name === 'lit');
+    busyUntil = performance.now() + (name === 'lit' ? lightMs : STEP_MS);
   };
   const stepper = createGestureStepper({
-    count: 3,
+    count: names.length,
     current: () => step,
     play,
     busy: () => performance.now() < busyUntil,
   });
+  const controller = {
+    ...stepper,
+    canScrollDown: () => cardTurn(1) || stepper.canScrollDown(),
+    canScrollUp: () => cardTurn(-1) || stepper.canScrollUp(),
+  };
   const editing = document.querySelector('[data-aue-resource]');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  attachToSnap(block.closest('.section'), stepper, () => {
-    // the editor and reduced motion: the statement as a second screen, lit
+  attachToSnap(block.closest('.section'), controller, () => {
+    // the editor and reduced motion: everything shown at once, the statement a second screen, lit
     if (editing || reduce) {
       block.classList.add('is-static');
       setLit(true);
     } else {
-      driveSteps(block, stepper);
+      driveSteps(block, controller);
     }
+  });
+}
+
+// On load the copy comes in from the left and the event card from the right, once the photo is
+// in (or ENTER_WAIT has passed) and the block is in view
+function playEntrance(block, img) {
+  block.classList.add('is-entering');
+  const loaded = img && !img.complete ? new Promise((resolve) => {
+    img.addEventListener('load', resolve, { once: true });
+    img.addEventListener('error', resolve, { once: true });
+  }) : Promise.resolve();
+  const timeout = new Promise((resolve) => { setTimeout(resolve, ENTER_WAIT); });
+  Promise.race([loaded, timeout]).then(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      // two frames: the start state is painted before the transition begins
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        block.classList.add('is-arriving');
+        block.classList.remove('is-entering');
+        setTimeout(() => block.classList.remove('is-arriving'), ENTER_MS);
+      }));
+    });
+    observer.observe(block);
   });
 }
 
@@ -339,19 +375,23 @@ export default function decorateExperienceCenter(block) {
   const scene = document.createElement('div');
   scene.className = 'scene';
   scene.append(media, buildCopy(field('text')));
-  // Upcoming Event: a card with one event or a list (the style's option)
-  if (block.classList.contains('upcoming') || block.classList.contains('agenda')) {
-    scene.append(buildEvent(block, {
-      label: field('eventLabel')?.textContent.trim() || '',
-      image: imageOf(field('eventImage')),
-      link: field('eventLink')?.querySelector('a[href]')?.getAttribute('href') || '',
-      cell: field('eventCopy'),
-    }));
-  }
+  // the event card, whenever it has a label (as the Community hero's)
+  const label = field('eventLabel')?.textContent.trim() || '';
+  const card = label ? buildEvent({
+    label,
+    image: imageOf(field('eventImage')),
+    link: field('eventLink')?.querySelector('a[href]')?.getAttribute('href') || '',
+    cell: field('eventCopy'),
+  }) : null;
+  if (card) scene.append(card);
 
   const statementCell = field('manifesto');
   const { statement, lines } = statementCell?.textContent.trim()
     ? buildStatement(statementCell) : {};
   block.replaceChildren(scene, ...(statement ? [statement] : []));
-  if (statement) stepStatement(block, lines);
+
+  const editing = document.querySelector('[data-aue-resource]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!editing && !reduce) playEntrance(block, media.querySelector('img'));
+  stepScene(block, lines, card);
 }

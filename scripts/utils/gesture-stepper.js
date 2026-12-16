@@ -107,3 +107,19 @@ export function attachToSnap(section, controller, onInactive) {
     observer.observe(root, { attributes: true, attributeFilter: ['class'] });
   }
 }
+
+/**
+ * Calls `callback` once the snap engine has moved the page from `section` up to a section
+ * above it (snap:end, scripts/section-snap.js): the section is off screen by then, so a block
+ * can put its steps back to the start unseen, ready to play again from the top.
+ * @param {Element} section the block's section
+ * @param {function(): void} callback
+ */
+export function onLeftUpward(section, callback) {
+  document.addEventListener('snap:end', ({ detail }) => {
+    const { from, to } = detail || {};
+    // eslint-disable-next-line no-bitwise
+    const above = to && (to.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (from === section && above) callback();
+  });
+}

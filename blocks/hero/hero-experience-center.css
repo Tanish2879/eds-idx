@@ -2,6 +2,15 @@
    (hero-experience-center.js). Desktop after the 1280 × 720 design; phones stack the event card
    under the header and the copy at the foot. */
 
+/* the event card opening: the photo frame's height as a share of its own (1, then --ec-k),
+   animated as one number so the frame, the photo's counter-scale and the copy rising under it
+   stay in step at every frame */
+@property --ec-s {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 /* full-bleed: the section's wrapper drops its page width and gutters */
 main > .section > .hero-wrapper:has(> .block.experience-center) {
   max-width: none;
@@ -16,6 +25,8 @@ main > .section:has(> .hero-wrapper > .block.experience-center.is-static) {
 
 main > .section > .hero-wrapper > .block.experience-center {
   --ec-ease-step: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+  --ec-t: 0.6s; /* the copy's and the card's moves (longer for the entrance) */
+  --ec-open: 1.1s var(--ec-ease-step);
   --ec-ink: #121212;
   --ec-glass: rgb(255 255 255 / 12%);
 
@@ -78,7 +89,7 @@ main > .section > .hero-wrapper > .block.experience-center {
   /* the copy at the foot; the scene's parts fade and drift up when the statement comes in */
   .copy,
   .event {
-    transition: opacity 0.6s var(--ec-ease-step), transform 0.6s var(--ec-ease-step);
+    transition: opacity var(--ec-t) var(--ec-ease-step), transform var(--ec-t) var(--ec-ease-step);
   }
 
   .copy {
@@ -169,37 +180,52 @@ main > .section > .hero-wrapper > .block.experience-center {
     }
   }
 
-  /* the event card (Upcoming Event): frosted, under the header on phones */
+  /* the event card: frosted, under the header on phones. Its photo frame (--ec-media) and the
+     copy under it are placed absolutely in the card's fixed height (--ec-card); opening it
+     (.is-open) shrinks the frame to --ec-k of its height (the photo counter-scaled, so its middle
+     band shows undistorted) and raises the copy into the room, the next event giving way to the
+     list. Only transforms and opacity move */
   .event {
+    --ec-pad: 0.625rem;
+    --ec-gap: 0.75rem;
+    --ec-card: min(22rem, calc(100svh - 27rem));
+    --ec-media: calc(var(--ec-card) * 0.55);
+    --ec-k: 0.45;
+
     position: absolute;
     z-index: 1;
     top: 6rem;
     right: 1.25rem;
     left: 1.25rem;
-    display: flex;
-    flex-direction: column;
     box-sizing: border-box;
-    padding: 0.625rem;
+    height: var(--ec-card);
+    overflow: hidden;
     border: 1px solid rgb(255 255 255 / 16%);
     border-radius: 1.25rem;
     background: var(--ec-glass);
     color: inherit;
-    text-decoration: none;
     backdrop-filter: blur(1.25rem) saturate(1.2);
+    transition:
+      opacity var(--ec-t) var(--ec-ease-step),
+      transform var(--ec-t) var(--ec-ease-step),
+      --ec-s var(--ec-open);
   }
 
-  a.event:hover {
-    color: inherit;
-    text-decoration: none;
+  &.is-open .event {
+    --ec-s: var(--ec-k);
   }
 
   .event-media {
-    position: relative;
-    flex: none;
-    height: 9rem;
+    position: absolute;
+    top: var(--ec-pad);
+    right: var(--ec-pad);
+    left: var(--ec-pad);
+    height: var(--ec-media);
     overflow: hidden;
     border-radius: 0.75rem;
     background: rgb(255 255 255 / 8%);
+    transform: scaleY(var(--ec-s));
+    transform-origin: 50% 0;
 
     picture,
     img {
@@ -208,12 +234,19 @@ main > .section > .hero-wrapper > .block.experience-center {
       height: 100%;
       object-fit: cover;
     }
+
+    /* the photo at its own scale, its middle in the shrinking frame */
+    picture {
+      transform: translateY(calc((var(--ec-s) - 1) / (2 * var(--ec-s)) * 100%)) scaleY(calc(1 / var(--ec-s)));
+      transform-origin: 50% 0;
+    }
   }
 
   .event-label {
     position: absolute;
-    top: 0.625rem;
-    left: 0.625rem;
+    z-index: 1;
+    top: calc(var(--ec-pad) + 0.625rem);
+    left: calc(var(--ec-pad) + 0.625rem);
     display: flex;
     gap: 0.5rem;
     align-items: center;
@@ -236,11 +269,56 @@ main > .section > .hero-wrapper > .block.experience-center {
     }
   }
 
+  /* the copy under the photo: as tall as the open card leaves it, rising with the frame's foot */
   .event-body {
+    position: absolute;
+    top: calc(var(--ec-pad) + var(--ec-media) + var(--ec-gap));
+    right: var(--ec-pad);
+    left: var(--ec-pad);
+    display: grid;
+    box-sizing: border-box;
+    height: calc(var(--ec-card) - 2 * var(--ec-pad) - var(--ec-gap) - var(--ec-k) * var(--ec-media));
+    padding: 0 0.5rem 0.375rem;
+    transform: translateY(calc((var(--ec-s) - 1) * var(--ec-media)));
+  }
+
+  /* the next event, then (open) the list: one over the other, crossfading */
+  .event-next,
+  .event-all {
     display: flex;
-    flex: 1 1 auto;
+    grid-area: 1 / 1;
     flex-direction: column;
-    padding: 0.875rem 0.5rem 0.375rem;
+    min-height: 0;
+    transition:
+      opacity 0.5s var(--ec-ease-step),
+      transform 0.5s var(--ec-ease-step),
+      visibility 0s linear 0.5s;
+  }
+
+  .event-all {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(1rem);
+  }
+
+  &.is-open .event-next {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-0.75rem);
+  }
+
+  &.is-open .event-all {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.6s var(--ec-ease-step) 0.3s,
+      transform 0.6s var(--ec-ease-step) 0.3s;
+  }
+
+  .event-title a {
+    color: inherit;
+    text-decoration: none;
   }
 
   .event-when,
@@ -266,22 +344,15 @@ main > .section > .hero-wrapper > .block.experience-center {
     margin-top: 0.625rem;
   }
 
-  /* the list: a short photo, then each event's title and date */
-  &.agenda {
-    .event-media {
-      height: 5.5rem;
-    }
+  .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 
-    .event-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .event-list .event-title {
+    .event-title {
       margin: 0;
       font-family: var(--font-family-base);
       font-size: 0.875rem;
@@ -290,7 +361,7 @@ main > .section > .hero-wrapper > .block.experience-center {
       text-transform: none;
     }
 
-    .event-list .event-when {
+    .event-when {
       margin-top: 0.125rem;
       color: rgb(255 255 255 / 60%);
     }
@@ -298,7 +369,8 @@ main > .section > .hero-wrapper > .block.experience-center {
 
   .event-more {
     align-self: flex-start;
-    margin-top: 1rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
     color: rgb(255 255 255 / 80%);
     font-size: 0.6875rem;
     letter-spacing: 0.03em;
@@ -311,12 +383,23 @@ main > .section > .hero-wrapper > .block.experience-center {
     }
   }
 
-  /* the editor's hint for an empty list */
-  .event-note {
-    margin: 0;
-    color: rgb(255 255 255 / 70%);
-    font-size: 0.75rem;
-    line-height: 1.4;
+  /* on load: the copy in from the left, the card from the right (hero-experience-center.js) */
+  &.is-entering .copy {
+    opacity: 0;
+    transform: translate3d(-3rem, 0, 0);
+  }
+
+  &.is-entering .event {
+    opacity: 0;
+    transform: translate3d(3rem, 0, 0);
+  }
+
+  &.is-arriving {
+    --ec-t: 1.1s;
+
+    .event {
+      transition-delay: 0.15s;
+    }
   }
 
   /* the statement: pops up on white over the scene, then lights up (as the Community hero) */
@@ -448,6 +531,37 @@ main > .section > .hero-wrapper > .block.experience-center {
       height: auto;
       min-height: 56.25rem;
     }
+
+    .event {
+      --ec-s: 1;
+
+      height: auto;
+    }
+
+    .event-media,
+    .event-body {
+      position: relative;
+      inset: auto;
+    }
+
+    .event-media {
+      height: calc(var(--ec-k) * var(--ec-media));
+    }
+
+    .event-body {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      height: auto;
+      margin-top: var(--ec-gap);
+      padding-bottom: 0.5rem;
+    }
+
+    .event-all {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+    }
   }
 
   @media (width >= 900px) {
@@ -490,12 +604,12 @@ main > .section > .hero-wrapper > .block.experience-center {
     }
 
     /* with a card, the copy keeps clear of it */
-    &:is(.upcoming, .agenda) .copy {
+    &:has(.event) .copy {
       right: 30rem;
     }
 
     /* no event card: the buttons at the bottom right (Check events, then Book a visit) */
-    &:not(.upcoming, .agenda) {
+    &:not(:has(.event)) {
       .copy {
         display: grid;
         grid-template-columns: minmax(0, 36rem) auto;
@@ -518,26 +632,23 @@ main > .section > .hero-wrapper > .block.experience-center {
 
     /* the card: 23rem wide, 3.25rem from the right, its foot 2.25rem above the screen's */
     .event {
+      --ec-pad: 0.75rem;
+      --ec-gap: 1rem;
+      --ec-card: min(32rem, calc(100svh - 9rem));
+      --ec-media: calc(var(--ec-card) * 0.6);
+      --ec-k: 0.5;
+
       inset: auto 3.25rem 2.25rem auto;
       width: 23rem;
-      height: min(32rem, calc(100% - 9rem));
-      padding: 0.75rem;
-    }
-
-    .event-media {
-      flex: 1 1 auto;
-      height: auto;
-      min-height: 0;
     }
 
     .event-label {
-      top: 0.75rem;
-      left: 0.75rem;
+      top: calc(var(--ec-pad) + 0.75rem);
+      left: calc(var(--ec-pad) + 0.75rem);
     }
 
     .event-body {
-      flex: none;
-      padding: 1rem 0.5rem 0.5rem;
+      padding: 0 0.5rem 0.5rem;
     }
 
     .event-when,
@@ -554,24 +665,8 @@ main > .section > .hero-wrapper > .block.experience-center {
       margin-top: 0.75rem;
     }
 
-    &.agenda {
-      .event-media {
-        flex: none;
-        height: 9.25rem;
-      }
-
-      .event-body {
-        flex: 1 1 auto;
-        padding-top: 1.25rem;
-      }
-
-      .event-list {
-        gap: 1.125rem;
-      }
-
-      .event-more {
-        margin-top: auto;
-      }
+    .event-list {
+      gap: 1.125rem;
     }
 
     .statement-text {
@@ -582,6 +677,8 @@ main > .section > .hero-wrapper > .block.experience-center {
   @media (prefers-reduced-motion: reduce) {
     .copy,
     .event,
+    .event-next,
+    .event-all,
     .statement,
     .word,
     .char {

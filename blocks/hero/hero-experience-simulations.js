@@ -3,13 +3,13 @@
 // a view to drag around. With the section snap engine it opens on the first photo full screen,
 // and one scroll shrinks it into its card as the picker comes in. "Enter simulation" grows the
 // card back to full screen and shows the view, a strip of the simulations and the 360° dial;
-// scrolling up (or the grid button, or Escape) goes back to the picker. The editor and reduced
-// motion open on the picker.
+// the grid button or Escape goes back to the picker, and scrolling up moves the page straight to
+// the section above. The editor and reduced motion open on the picker.
 
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
 import { fetchPlaceholders } from '../../scripts/utils/common.js';
-import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+import { attachToSnap, createGestureStepper, onLeftUpward } from '../../scripts/utils/gesture-stepper.js';
 
 const MAX_SLIDES = 6;
 const IMAGE_RE = /\.(avif|gif|jpe?g|png|webp)([?#]|$)/i;
@@ -272,14 +272,14 @@ export default async function decorateSimulations(block) {
     setPan(0);
     setTimeout(() => viewer.querySelector('.back').focus({ preventScroll: true }), STEP_MS / 2);
   };
-  const exit = () => {
+  const exit = (focus = true) => {
     if (!viewing) return;
     viewing = false;
     busyUntil = performance.now() + STEP_MS;
     if (document.fullscreenElement === block) document.exitFullscreen().catch(() => {});
     block.classList.remove('is-viewing');
     viewer.setAttribute('aria-hidden', 'true');
-    sims[active].card.querySelector('.enter').focus({ preventScroll: true });
+    if (focus) sims[active].card.querySelector('.enter').focus({ preventScroll: true });
   };
 
   // the picker: a side card or a sideways swipe moves it; the front card's button enters
@@ -354,7 +354,8 @@ export default async function decorateSimulations(block) {
     return;
   }
   // two steps: the opening (the first photo full screen), then the picker; the view is entered
-  // by its button, and scrolling up from it goes back to the picker
+  // by its button. They play forward only: scrolling up (the view open or not) moves the page
+  // straight to the section above, and the section starts over once it has gone
   let step = 0;
   const show = (to) => {
     step = to;
@@ -370,10 +371,14 @@ export default async function decorateSimulations(block) {
   });
   const controller = {
     ...stepper,
-    canScrollUp: () => viewing || stepper.canScrollUp(),
+    canScrollUp: () => false,
     canScrollDown: () => !viewing && stepper.canScrollDown(),
-    scrollUp: () => (viewing ? exit() : stepper.scrollUp()),
   };
+  onLeftUpward(section, () => {
+    exit(false);
+    select(0);
+    show(0);
+  });
   block.classList.add('is-paged');
   attachToSnap(section, controller, () => {
     // no snap engine after all: the picker as it is, scrolling natively

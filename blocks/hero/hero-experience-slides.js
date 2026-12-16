@@ -7,7 +7,7 @@
 
 import { moveInstrumentation } from '../../scripts/scripts.js';
 import { blockPicture, imageSrc, mobileSources } from '../../scripts/utils/block-picture.js';
-import { attachToSnap, createGestureStepper } from '../../scripts/utils/gesture-stepper.js';
+import { attachToSnap, createGestureStepper, onLeftUpward } from '../../scripts/utils/gesture-stepper.js';
 
 const MAX_SLIDES = 3;
 // the Hero's own rows in model order (_hero.json): the Manifesto is the sixth
@@ -81,15 +81,19 @@ function buildSlide(row) {
   return { slide, image };
 }
 
-// the slides' thumbnails, the one showing outlined (decorative: the slides are the content)
-function buildThumbs(images) {
+// the slides' thumbnails, the one showing outlined; each a button to its slide
+function buildThumbs(built) {
   const thumbs = document.createElement('ul');
   thumbs.className = 'thumbs';
-  thumbs.setAttribute('aria-hidden', 'true');
-  images.forEach((image) => {
+  built.forEach(({ image, slide }, i) => {
     const li = document.createElement('li');
     li.className = 'thumb';
-    if (image) li.append(blockPicture(image.src, '', false, [{ width: '200' }]));
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = slide.querySelector('.title')?.textContent.trim();
+    button.setAttribute('aria-label', title || `Slide ${i + 1}`);
+    if (image) button.append(blockPicture(image.src, '', false, [{ width: '200' }]));
+    li.append(button);
     thumbs.append(li);
   });
   return thumbs;
@@ -166,9 +170,9 @@ function buildStatement(cell) {
 }
 
 // One step per scroll gesture: each slide in turn (the next rising over the one showing, which
-// drifts up under it), then the statement popping up (grey), then lighting up. Back from the lit
-// statement goes straight to the last slide. Only the slides either side of the one showing are
-// drawn (is-near, hero-experience-slides.css).
+// drifts up under it), then the statement popping up (grey), then lighting up; a thumbnail goes
+// straight to its slide. Only the slides either side of the one showing are drawn (is-near,
+// hero-experience-slides.css).
 function stepSlides(block, slides, thumbs, lines) {
   const section = block.closest('.section');
   const last = slides.length - 1;
@@ -189,7 +193,10 @@ function stepSlides(block, slides, thumbs, lines) {
       slide.classList.toggle('is-near', Math.abs(i - current) <= 1);
       slide.setAttribute('aria-hidden', i === current && step <= last ? 'false' : 'true');
     });
-    [...thumbs.children].forEach((thumb, i) => thumb.classList.toggle('is-active', i === current));
+    [...thumbs.children].forEach((thumb, i) => {
+      thumb.classList.toggle('is-active', i === current);
+      thumb.firstElementChild?.setAttribute('aria-current', i === current && step <= last ? 'true' : 'false');
+    });
     block.classList.toggle('is-statement', step > last);
     clearTimeout(resetTimer);
     // the text stays lit as the statement fades on the way back, and is reset once it's hidden
@@ -210,14 +217,24 @@ function stepSlides(block, slides, thumbs, lines) {
     count,
     current: () => step,
     play: (to) => {
-      // back from the lit statement: straight to the last slide
-      const target = step === last + 2 && to === last + 1 ? last : to;
+      // back from the statement (grey or lit): straight to the last slide
+      const target = step > last && to < step ? last : to;
       busyUntil = performance.now() + show(target);
     },
     busy: () => performance.now() < busyUntil,
   });
+  // a thumbnail: straight to its slide
+  thumbs.addEventListener('click', (e) => {
+    const i = [...thumbs.children].indexOf(e.target.closest('.thumb'));
+    if (i < 0 || (i === step && step <= last) || performance.now() < busyUntil) return;
+    busyUntil = performance.now() + show(i);
+  });
+  // the slides play forward only: back up, the statement first returns to the last slide, then
+  // the page moves straight to the section above, and the slides start over once it has gone
+  const controller = { ...stepper, canScrollUp: () => step > last };
+  onLeftUpward(section, () => show(0));
   block.classList.add('is-paged');
-  attachToSnap(section, stepper, () => {
+  attachToSnap(section, controller, () => {
     // no snap engine after all: everything one under the other, scrolling natively
     block.classList.remove('is-paged', 'is-statement');
     block.classList.add('is-static');
@@ -251,7 +268,7 @@ export default function decorateExperienceSlides(block) {
   // absolute and clipped, so section snap would take it for a floating layer and ignore the wheel
   track.dataset.snapPassthrough = '';
   track.append(...slides);
-  const thumbs = buildThumbs(built.map(({ image }) => image));
+  const thumbs = buildThumbs(built);
   const { statement, lines } = manifesto?.textContent.trim() ? buildStatement(manifesto) : {};
   block.replaceChildren(track, thumbs, ...(statement ? [statement] : []));
 
